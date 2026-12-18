@@ -1,4 +1,4 @@
-import { parseJson, uuid, clamp01, semanticClaimKey } from './util.js'
+import { normalizeText, parseJson, uuid, clamp01, semanticClaimKey } from './util.js'
 
 export function rowToMemory(row) {
   if (!row) return null
@@ -95,11 +95,86 @@ export class MemoryRepository {
     const params = []
     if (filter.kind) { where.push('kind = ?'); params.push(filter.kind) }
     if (filter.spaceId) { where.push('space_id = ?'); params.push(filter.spaceId) }
+    if (Array.isArray(filter.spaceIds)) {
+      if (!filter.spaceIds.length) return []
+      where.push(`space_id IN (${this._placeholders(filter.spaceIds.length)})`)
+      params.push(...filter.spaceIds)
+    }
     if (filter.status) { where.push('status = ?'); params.push(filter.status) }
     if (Array.isArray(filter.statuses) && filter.statuses.length) { where.push(`status IN (${filter.statuses.map(() => '?').join(', ')})`); params.push(...filter.statuses) }
     const limit = Number.isFinite(filter.limit) ? Math.max(1, Math.min(500, filter.limit)) : 200
     const sql = `SELECT * FROM memories ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY updated_at DESC LIMIT ${limit}`
     return this.db.prepare(sql).all(...params).map(rowToMemory)
+  }
+
+  _placeholders(n) { return new Array(n).fill('?').join(', ') }
+
+  // Read paths shared by recall, tools and the session picker. Every path applies
+  // the same hard filters (status, kind, space, validity window, injectability)
+  // so a lexical fallback can never bypass a policy.
+  activeRows(spaceIds, kinds, now = Date.now(), options = {}) {
+    if (!spaceIds.length || !kinds.length) return []
+    const policy = options.injectable === true ? " AND inject_policy IN ('pinned','on-hit')" : ''
+    const sql = `SELECT * FROM memories WHERE status = 'active' AND kind IN (${this._placeholders(kinds.length)}) AND space_id IN (${this._placeholders(spaceIds.length)}) AND (valid_until IS NULL OR valid_until > ?) AND (valid_from IS NULL OR valid_from <= ?)${policy}`
+    return this.db.prepare(sql).all(...kinds, ...spaceIds, now, now)
+  }
+
+  ftsRows(spaceIds, kinds, query, now = Date.now(), options = {}) {
+    const run = normalizeText(query).toLowerCase().match(/[\u3400-\u9fff]+|[a-z0-9][a-z0-9_+.-]{1,}/g) ?? []
+    const terms = new Set()
+    for (const t of run) {
+      if (/^[a-z0-9]/.test(t)) { if (t.length >= 2) terms.add(t) }
+      else if (t.length >= 3) for (let i = 0; i < t.length - 2; i++) terms.add(t.slice(i, i + 3))
+    }
+    if (terms.size === 0 || !spaceIds.length || !kinds.length) return []
+    const match = [...terms].slice(0, 24).map((t) => '"' + t.replace(/"/g, '""') + '"').join(' OR ')
+    const policy = options.injectable === true ? " AND m.inject_policy IN ('pinned','on-hit')" : ''
+    const sql = `SELECT m.*, bm25(memories_fts) AS fts_rank FROM memories_fts f JOIN memories m ON m.rowid = f.rowid WHERE memories_fts MATCH ? AND m.status = 'active' AND m.kind IN (${this._placeholders(kinds.length)}) AND m.space_id IN (${this._placeholders(spaceIds.length)}) AND (m.valid_until IS NULL OR m.valid_until > ?) AND (m.valid_from IS NULL OR m.valid_from <= ?)${policy} ORDER BY fts_rank LIMIT 60`
+    try { return this.db.prepare(sql).all(match, ...kinds, ...spaceIds, now, now) } catch { return [] }
+  }
+
+  likeRows(spaceIds, kinds, query, now = Date.now(), options = {}) {
+    if (!spaceIds.length || !kinds.length) return []
+    const q = `%${normalizeText(query)}%`
+    const policy = options.injectable === true ? " AND inject_policy IN ('pinned','on-hit')" : ''
+    const sql = `SELECT * FROM memories WHERE status = 'active' AND kind IN (${this._placeholders(kinds.length)}) AND space_id IN (${this._placeholders(spaceIds.length)}) AND (valid_until IS NULL OR valid_until > ?) AND (valid_from IS NULL OR valid_from <= ?)${policy} AND (body LIKE ? OR title LIKE ? OR keywords LIKE ?) LIMIT 60`
+    return this.db.prepare(sql).all(...kinds, ...spaceIds, now, now, q, q, q)
+  }
+
+  pinnedMemories(spaceIds, now = Date.now()) {
+    if (!spaceIds.length) return []
+    return this.db.prepare(`
+      SELECT * FROM memories WHERE status = 'active' AND kind = 'semantic'
+        AND inject_policy = 'pinned' AND space_id IN (${this._placeholders(spaceIds.length)})
+        AND (valid_until IS NULL OR valid_until > ?) AND (valid_from IS NULL OR valid_from <= ?)
+      ORDER BY importance DESC, updated_at DESC
+    `).all(...spaceIds, now, now).map(rowToMemory)
+  }
+
+  // One joined query for all active procedures in the attached spaces. The
+  // recall path must not issue one procedure lookup per candidate.
+  activeProcedures(spaceIds, now = Date.now(), options = {}) {
+    if (!spaceIds.length) return []
+    const policy = options.injectable === true ? " AND m.inject_policy IN ('pinned','on-hit')" : ''
+    return this.db.prepare(`
+      SELECT m.*, p.memory_id AS p_memory_id, p.name AS p_name, p.when_to_use AS p_when_to_use, p.preconditions AS p_preconditions,
+        p.steps_json AS p_steps_json, p.pitfalls AS p_pitfalls, p.success_count AS p_success_count, p.failure_count AS p_failure_count, p.last_verified_at AS p_last_verified_at
+      FROM memories m JOIN procedures p ON p.memory_id = m.id
+      WHERE m.status = 'active' AND m.kind = 'procedural'
+        AND m.space_id IN (${this._placeholders(spaceIds.length)})
+        AND (m.valid_until IS NULL OR m.valid_until > ?) AND (m.valid_from IS NULL OR m.valid_from <= ?)${policy}
+    `).all(...spaceIds, now, now).map((row) => ({
+      memory: rowToMemory(row),
+      proc: {
+        memory_id: row.p_memory_id, name: row.p_name, when_to_use: row.p_when_to_use, preconditions: row.p_preconditions,
+        steps_json: row.p_steps_json, pitfalls: row.p_pitfalls, success_count: row.p_success_count, failure_count: row.p_failure_count,
+        last_verified_at: row.p_last_verified_at,
+      },
+    }))
+  }
+
+  getProcedure(id) {
+    return this.db.prepare('SELECT * FROM procedures WHERE memory_id = ?').get(String(id))
   }
 
   findByRowHash(hash) {
