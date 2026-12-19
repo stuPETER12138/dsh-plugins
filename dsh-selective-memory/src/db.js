@@ -27,13 +27,15 @@ export function openDatabase(dbPath, options = {}) {
 }
 
 export function tx(db, fn) {
-  db.exec('BEGIN IMMEDIATE')
+  // A nested operation may fail independently inside a caller's transaction.
+  const nested = db.isTransaction
+  db.exec(nested ? 'SAVEPOINT memory_write' : 'BEGIN IMMEDIATE')
   try {
     const result = fn()
-    db.exec('COMMIT')
+    db.exec(nested ? 'RELEASE memory_write' : 'COMMIT')
     return result
   } catch (error) {
-    try { db.exec('ROLLBACK') } catch {}
+    try { db.exec(nested ? 'ROLLBACK TO memory_write; RELEASE memory_write' : 'ROLLBACK') } catch {}
     throw error
   }
 }

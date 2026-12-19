@@ -1,4 +1,4 @@
-import { parseJson, uuid, clamp01 } from './util.js'
+import { normalizeText, parseJson, uuid, clamp01 } from './util.js'
 
 export function rowToMemory(row) {
   if (!row) return null
@@ -65,11 +65,72 @@ export class MemoryRepository {
     const params = []
     if (filter.kind) { where.push('kind = ?'); params.push(filter.kind) }
     if (filter.spaceId) { where.push('space_id = ?'); params.push(filter.spaceId) }
+    if (Array.isArray(filter.spaceIds)) {
+      if (!filter.spaceIds.length) return []
+      where.push(`space_id IN (${this._placeholders(filter.spaceIds.length)})`)
+      params.push(...filter.spaceIds)
+    }
     if (filter.status) { where.push('status = ?'); params.push(filter.status) }
     if (Array.isArray(filter.statuses) && filter.statuses.length) { where.push(`status IN (${filter.statuses.map(() => '?').join(', ')})`); params.push(...filter.statuses) }
     const limit = Number.isFinite(filter.limit) ? Math.max(1, Math.min(500, filter.limit)) : 200
     const sql = `SELECT * FROM memories ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY updated_at DESC LIMIT ${limit}`
     return this.db.prepare(sql).all(...params).map(rowToMemory)
+  }
+
+  _placeholders(n) { return new Array(n).fill('?').join(', ') }
+
+  activeRows(spaceIds, kinds, now = Date.now()) {
+    if (!spaceIds.length || !kinds.length) return []
+    const sql = `SELECT * FROM memories WHERE status = 'active' AND kind IN (${this._placeholders(kinds.length)}) AND space_id IN (${this._placeholders(spaceIds.length)}) AND (valid_until IS NULL OR valid_until > ?)`
+    return this.db.prepare(sql).all(...kinds, ...spaceIds, now)
+  }
+
+  ftsRows(spaceIds, kinds, query, now = Date.now()) {
+    const run = normalizeText(query).toLowerCase().match(/[\u3400-\u9fff]+|[a-z0-9][a-z0-9_+.-]{1,}/g) ?? []
+    const terms = new Set()
+    for (const t of run) {
+      if (/^[a-z0-9]/.test(t)) { if (t.length >= 2) terms.add(t) }
+      else if (t.length >= 3) for (let i = 0; i < t.length - 2; i++) terms.add(t.slice(i, i + 3))
+    }
+    if (terms.size === 0 || !spaceIds.length || !kinds.length) return []
+    const match = [...terms].slice(0, 24).map((t) => '"' + t.replace(/"/g, '""') + '"').join(' OR ')
+    const sql = `SELECT m.*, bm25(memories_fts) AS fts_rank FROM memories_fts f JOIN memories m ON m.rowid = f.rowid WHERE memories_fts MATCH ? AND m.status = 'active' AND m.kind IN (${this._placeholders(kinds.length)}) AND m.space_id IN (${this._placeholders(spaceIds.length)}) AND (m.valid_until IS NULL OR m.valid_until > ?) ORDER BY fts_rank LIMIT 60`
+    try { return this.db.prepare(sql).all(match, ...kinds, ...spaceIds, now) } catch { return [] }
+  }
+
+  likeRows(spaceIds, kinds, query, now = Date.now()) {
+    if (!spaceIds.length || !kinds.length) return []
+    const q = `%${normalizeText(query)}%`
+    const sql = `SELECT * FROM memories WHERE status = 'active' AND kind IN (${this._placeholders(kinds.length)}) AND space_id IN (${this._placeholders(spaceIds.length)}) AND (valid_until IS NULL OR valid_until > ?) AND (body LIKE ? OR title LIKE ? OR keywords LIKE ?) LIMIT 60`
+    return this.db.prepare(sql).all(...kinds, ...spaceIds, now, q, q, q)
+  }
+
+  pinnedMemories(spaceIds, now) {
+    if (!spaceIds.length) return []
+    return this.db.prepare(`
+      SELECT * FROM memories WHERE status = 'active' AND kind = 'semantic'
+        AND inject_policy = 'pinned' AND space_id IN (${this._placeholders(spaceIds.length)})
+        AND (valid_until IS NULL OR valid_until > ?)
+      ORDER BY importance DESC
+    `).all(...spaceIds, now).map(rowToMemory)
+  }
+
+  activeProcedures(spaceIds, now) {
+    if (!spaceIds.length) return []
+    return this.db.prepare(`
+      SELECT m.*, p.* FROM memories m JOIN procedures p ON p.memory_id = m.id
+      WHERE m.status = 'active' AND m.kind = 'procedural'
+        AND m.space_id IN (${this._placeholders(spaceIds.length)})
+        AND (m.valid_until IS NULL OR m.valid_until > ?)
+    `).all(...spaceIds, now).map((row) => {
+      const { memory_id, name, when_to_use, preconditions, steps_json, pitfalls, success_count, failure_count, last_verified_at } = row
+      const proc = { memory_id, name, when_to_use, preconditions, steps_json, pitfalls, success_count, failure_count, last_verified_at }
+      return { memory: rowToMemory(row), proc }
+    })
+  }
+
+  getProcedure(id) {
+    return this.db.prepare('SELECT * FROM procedures WHERE memory_id = ?').get(id)
   }
 
   findByRowHash(hash) {

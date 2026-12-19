@@ -69,6 +69,6 @@
     }
   },
   "scripts": {
-    "test": "node test/p1.test.mjs && node test/p2.test.mjs && node test/p3.test.mjs && node test/wiring.test.mjs && node test/client.test.mjs"
+    "test": "node test/p1.test.mjs && node test/p2.test.mjs && node test/p3.test.mjs && node test/wiring.test.mjs && node test/client.test.mjs && node test/architecture.test.mjs"
   }
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test, run } from './runner.mjs'
-import { apply } from '../index.js'
+import { apply, inject } from '../index.js'
 import { userEvent, assistantEvent } from './helpers.mjs'
 
 const EXTRACT_JSON = JSON.stringify({
@@ -34,6 +34,7 @@ function makeCtx(opts = {}) {
       },
     },
   }
+  if (opts.inject) ctx.inject = opts.inject
   apply(ctx, { dbPath: ':memory:', idleConsolidateMinutes: 0 })
   return { ctx, handlers, tools, commands, routes, llmCalls, disposers }
 }
@@ -264,6 +265,45 @@ test('W-05 侧栏面板状态与操作：汇总准确、待审核含候选、可
   assert.deepEqual(await postAction(m, { action: 'approve', id: 'missing' }), { ok: false, code: 'NOT_FOUND', text: '记忆不存在' })
   assert.equal((await postAction(m, { action: 'nope' })).ok, false)
   assert.equal((await postAction(m, { action: 'approve' })).ok, false)
+})
+
+test('W-06 跳过步骤不记注入日志，下一次进入仍能召回', async () => {
+  const m = makeCtx()
+  const session = { id: 'wire-skip' }
+  await invokeCommand(m.commands, 'remember', session, 'profile :: pnpm')
+  await invokeCommand(m.commands, 'memory', session, 'attach profile')
+  await invokeCommand(m.commands, 'memory', session, 'auto')
+  const messages = [{ role: 'user', content: [{ type: 'text', text: 'pnpm' }] }]
+  const payload = { agent: { session }, messages }
+  const step = m.handlers.get('agent/pre-step')
+  const skipped = { kind: 'skip' }
+  assert.equal(await step(payload, async () => skipped), skipped)
+  assert.equal((await stateOf(m)).injections.length, 0)
+  const result = await step(payload, async () => ({ kind: 'enter', messages }))
+  assert.equal(result.messages.length, 2)
+  assert.equal((await stateOf(m)).injections.length, 1)
+  for (const dispose of m.disposers.reverse()) dispose()
+})
+
+test('W-07 无 Web 服务时命令和工具可用，服务上线后面板复用同一记忆库', async () => {
+  let mount
+  const m = makeCtx({ inject(names, fn) {
+    assert.deepEqual(names, ['webServer'])
+    mount = fn
+  } })
+  assert.ok(!inject.includes('webServer'))
+  assert.equal(m.routes.length, 0)
+  const session = { id: 'without-web' }
+  const result = await invokeCommand(m.commands, 'remember', session, 'profile :: pnpm')
+  assert.equal(result.kind, 'success')
+  await invokeCommand(m.commands, 'memory', session, 'attach profile')
+  const search = m.tools.find((t) => t.name === 'memory_search')
+  const response = await search.execute({ query: 'pnpm' }, { agent: { session } })
+  assert.equal(JSON.parse(response).hits.length, 1)
+  mount(m.ctx)
+  assert.equal(m.routes.length, 3)
+  assert.equal((await stateOf(m)).summary.totalMemories, 1)
+  for (const dispose of m.disposers.reverse()) dispose()
 })
 
 if (process.argv[1] && process.argv[1].endsWith('wiring.test.mjs')) { await run('WIRING'); }

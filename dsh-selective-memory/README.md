@@ -116,18 +116,39 @@ dsh plugin --profile desktop add D:/GitHub/dsh-plugins/dsh-selective-memory
 
 配置可在 profile 的 `cordis.patch.yml` 覆盖（id 为 `dsh-selective-memory`）。
 
+## 宿主端架构
+
+`index.js` 负责组装依赖和管理数据库连接。命令、工具和会话钩子可以在没有 Web 服务的配置中运行。Cordis 提供 `webServer` 后，插件再挂载管理面板，沿用同一份服务实例和记忆库。
+
+| 要修改的行为 | 代码位置 |
+|---|---|
+| 宿主事件与模型流、工具和命令注册、HTTP 路由 | `src/host/session.js`、`src/host/actions.js`、`src/host/panel.js` |
+| 会话生命周期、后台任务、自动抽取和事务边界 | `src/service.js` 中的 `SelectiveMemoryService` |
+| 命令解析、模型工具权限、面板数据与动作 | `src/commands.js`、`src/tools.js`、`src/management.js` |
+| 抽取结果校验、写入与冲突处理、审核 | `src/extraction.js`、`src/writes.js` |
+| 检索打分与注入预算、定期巩固、数据导入导出 | `src/recall.js`、`src/consolidation.js`、`src/transfer.js` |
+| SQLite 连接与事务、记忆查询、会话策略、工作记忆 | `src/db.js`、`src/memories.js`、`src/policy.js`、`src/working.js` |
+
+- **自动写入**在模型返回后重新检查写入模式和目标空间。等待期间关闭写入或切换空间，本轮结果会被丢弃。模型调用放在事务外，同一轮的长期记忆、来源、类型详情和创建事件一起提交或回滚。
+- **自动召回**在宿主确认进入步骤后执行。使用次数和注入日志一起提交，成功后才更新会话去重记录。查询置顶记忆时直接在 SQLite 筛选，流程匹配用一次关联查询读取正文和步骤。
+- **设置页**和运行时共用 `src/config.js` 中的 `DEFAULTS`。本次拆分沿用原有数据库结构、包入口和命令格式。
+
 ## 测试与验证
 
 ```sh
-npm test                  # 以下五项全部执行
+npm test                  # 执行以下六组测试，失败时返回非零退出码
 node test/p1.test.mjs     # 26 tests
 node test/p2.test.mjs     # 20 tests
 node test/p3.test.mjs     # 5 tests
-node test/wiring.test.mjs # 5 tests（mock Cordis ctx + HTTP 面板 + 面板汇总/动作）
+node test/wiring.test.mjs # 7 tests（宿主接入、面板动作、跳过步骤、可选 Web 服务）
 node test/client.test.mjs # 3 tests（清单、Slot 注册、字典键一致、样式只用主题令牌）
+node test/architecture.test.mjs # 6 tests（配置、事务、查询次数、异步写入策略）
 ```
 
-- 全部用系统 Node 26 的 `node:sqlite`（SQLite 3.54.1）跑通；共 59 个测试全部通过。
+- 本次重构在 Node 24.19.0 下通过全部 67 项测试。使用隔离的 `DSH_HOME` 在 DSH 0.3.0-rc.4 分别启动 Web 和无 Web 服务的配置，两者均创建记忆库和默认空间。
+
+以下为 0.2.0 原版的安装与界面验证记录。
+
 - 用 `dsh plugin --profile memtest add <本目录>` 装入**隔离的临时 DSH_HOME**，`--dump-config` 出现 `# == @local/dsh-selective-memory` 层；
   真正启动临时 web host 后（带 token 认证）验证 `/selective-memory`（200 HTML）与 `/selective-memory/api/state`（200 JSON），并自动创建了 `memory.db`。
 - **DSH Desktop 0.3.0-rc.2 实测**：在已链接本插件的 desktop profile 重载插件后，左侧栏出现「记忆」；实际完成待审核批准与拒绝、记忆库搜索与置顶、反思标记争议、删除确认、新建空间、立即巩固、刷新、中英界面与浅色/深色主题切换。验证用的临时数据已清理。

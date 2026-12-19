@@ -17,7 +17,7 @@ export const DEFAULTS = Object.freeze({
   semanticTopK: 5,
   reflectiveTopK: 2,
   proceduralTopK: 1,
-  halfLifeDays: { semantic: 180, episodic: 90, procedural: 365, reflective: 120 },
+  halfLifeDays: Object.freeze({ semantic: 180, episodic: 90, procedural: 365, reflective: 120 }),
   dataDirName: 'dsh-selective-memory',
 })
 
@@ -28,4 +28,17 @@ export function resolveConfig(input = {}) {
     ...input,
     halfLifeDays: { ...DEFAULTS.halfLifeDays, ...(input.halfLifeDays ?? {}) },
   }
+}
+
+// Only numeric settings and the two mode selectors belong in the host form.
+export function buildConfigSchema(Schema) {
+  const numbers = (values) => Object.fromEntries(Object.entries(values)
+    .filter(([, value]) => typeof value === 'number')
+    .map(([key, value]) => [key, Schema.number().default(value)]))
+  return Schema.object({
+    defaultReadMode: Schema.union(['off', 'on-demand', 'auto']).default(DEFAULTS.defaultReadMode),
+    defaultWriteMode: Schema.union(['off', 'candidates', 'auto']).default(DEFAULTS.defaultWriteMode),
+    ...numbers(DEFAULTS),
+    halfLifeDays: Schema.object(numbers(DEFAULTS.halfLifeDays)),
+  })
 }
