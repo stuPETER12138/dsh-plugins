@@ -19,6 +19,7 @@
 | `dsh-selective-memory` 自动测试 | **60 pass / 0 fail**：`p1` 26、`p2` 20、`p3` 5、`wiring` 6、`client` 3 |
 | `scripts/verify-install.ps1` 真实 0.4 运行时链路 | **30 checks / 0 failure**：三个插件全部安装、进入 `dsh.profile.bundles`、组合树出现包根行、Web 服务启动、`__DSH_BOOT__` 列出三个客户端模块、各 client bundle 返回 200、未知 bundle 为 404、服务日志无加载错误 |
 | 隔离实例 Host 操作探测 | 首页 200；`GET /completion-notify` 200 且 `prefs.enabled=true`；`GET /selective-memory/api/state` 200（1 个内置空间）；`GET /selective-memory` 200（7,102 字节）；隔离 `DSH_HOME/dsh-selective-memory/memory.db` 已自动创建；服务 stderr 为空 |
+| `index.json` 真实校验器 | DSH 0.4 自带 `@deepseek-ai/dsh-plugin-market-index` 的 `parseMarketIndex` 与 `marketInstallTarget` 通过：format 1、3 个插件，版本 `2.1.0` / `3.1.0` / `0.3.0` 均固定到包含本次代码的提交 `097ec32`，可生成三条 Git 安装地址 |
 
 **真实 `desktop` profile 的已链接插件**：在运行中的 0.4 Desktop 上对已有 link 安装的 `include:completion-notify` 与 `include:sticky-wall` 各执行一次 `set_plugin(enabled: true)` 触发重组合，结果均为 `application: applied`、`warnings: []`。随后的 `list_bundles` 显示版本 `2.1.0` / `3.1.0`，`list_plugins` 显示两行 `enabled: true`、`fiberPhase: active`；`Slots.listSubTree` 仍看到 `settings.general.item` 的 `completion-notify` 占位，以及 `sidebar.panellist` / `main` / `shell.overlay` 的 `sticky-wall` 占位。未向该 profile 自动安装原本不存在的 `dsh-selective-memory`。
 
