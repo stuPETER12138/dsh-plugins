@@ -1,6 +1,6 @@
-# Selective memory bundle: one row. The Host half is loaded through its
-# explicit `./host` package export so a long-running DSH can resolve the
-# newly installed copy instead of reusing a stale package-entry namespace.
+# Selective memory bundle: one row at the package root. DSH 0.4's client
+# module scan only treats bare package-root rows as client bundles, so a
+# `/host` subpath row would load the Host half but omit the browser half.
 - insert:
     - id: dsh-selective-memory
-      name: '@local/dsh-selective-memory/host'
+      name: '@local/dsh-selective-memory'

@@ -1,4 +1,55 @@
-# 在 DSH Desktop 0.2.2-rc.1 上的安装与加载验证
+# 验证记录
+
+## 当前适配：DSH Desktop 0.4.0-alpha.1（2026-12-24）
+
+本仓库三个插件均升级到 DSH `0.4.x`：`dsh-completion-notify` 2.1.0、`dsh-sticky-wall` 3.1.0、`dsh-selective-memory` 0.3.0。清单统一声明 `engines.dsh: ^0.4.0-alpha.1`；所依据的 0.4 变更面、接口替代与边界见 [COMPATIBILITY.md](COMPATIBILITY.md)。
+
+### 环境
+
+- DSH Desktop `0.4.0-alpha.1`（`Runtime.getVersion`、`dsh -V` 与 `@deepseek-ai/dsh/package.json` 一致）。
+- Windows 11；Desktop 内嵌运行时 Node `24.22.3`、pnpm `11.28.5`。
+- 隔离安装使用 DSH 自带 CLI：`resources/runtime/cli/bin/dsh.cmd`，`DSH_HOME` 指向新建的系统临时目录，使用 `--from-default-profile web` 的临时 profile，不触碰真实 `desktop` profile。
+
+### 结果汇总
+
+| 验证 | 结果 |
+| --- | --- |
+| `node scripts/verify-repo.mjs`（含新增 `engines.dsh` 与客户端包根行检查） | **221 checks / 0 failure / 0 warning** |
+| `dsh-completion-notify` 自动测试 | **46 pass / 0 fail**：`core.test.mjs` 29、`host.test.mjs` 17 |
+| `dsh-selective-memory` 自动测试 | **60 pass / 0 fail**：`p1` 26、`p2` 20、`p3` 5、`wiring` 6、`client` 3 |
+| `scripts/verify-install.ps1` 真实 0.4 运行时链路 | **30 checks / 0 failure**：三个插件全部安装、进入 `dsh.profile.bundles`、组合树出现包根行、Web 服务启动、`__DSH_BOOT__` 列出三个客户端模块、各 client bundle 返回 200、未知 bundle 为 404、服务日志无加载错误 |
+| 隔离实例 Host 操作探测 | 首页 200；`GET /completion-notify` 200 且 `prefs.enabled=true`；`GET /selective-memory/api/state` 200（1 个内置空间）；`GET /selective-memory` 200（7,102 字节）；隔离 `DSH_HOME/dsh-selective-memory/memory.db` 已自动创建；服务 stderr 为空 |
+
+**真实 `desktop` profile 的已链接插件**：在运行中的 0.4 Desktop 上对已有 link 安装的 `include:completion-notify` 与 `include:sticky-wall` 各执行一次 `set_plugin(enabled: true)` 触发重组合，结果均为 `application: applied`、`warnings: []`。随后的 `list_bundles` 显示版本 `2.1.0` / `3.1.0`，`list_plugins` 显示两行 `enabled: true`、`fiberPhase: active`；`Slots.listSubTree` 仍看到 `settings.general.item` 的 `completion-notify` 占位，以及 `sidebar.panellist` / `main` / `shell.overlay` 的 `sticky-wall` 占位。未向该 profile 自动安装原本不存在的 `dsh-selective-memory`。
+
+### 0.4 迁移内容与对应证据
+
+1. **版本门槛**：三个插件分别写入 `engines.dsh: ^0.4.0-alpha.1`。修复前，`dsh-selective-memory` 0.2.0 因 `>=0.3.0-alpha.1 <0.4.0-0` 被 0.4 以 `incompatible-version` 拒绝；修复后安装通过。`verify-repo` 现在还要求每个插件都有非空、非 `workspace:` 的范围。
+2. **记忆插件的客户端 bundle**：迁移中实测发现，0.2.0 的 `@local/dsh-selective-memory/host` 子路径组合行在 0.4 中不会再被 `dsh-client-modules` 当作客户端包（Host 行仍加载，但 `__DSH_BOOT__` 缺客户端模块）。0.3.0 把 `cordis.patch.yml` 改回包根名 `@local/dsh-selective-memory` 后，bundle 200 提供并列出；`verify-repo` 新增「声明 `dsh.client` 的 bundle 必须使用包根行」检查。
+3. **通知的提问观察者**：0.4 的 `Scoped<Agent>` 改为仅路由 carrier，不暴露 `this.agent`。`index.js` 从 `user-questions/request` 的请求负载读取 `agent.session`；`host.test.mjs` 新增 / 改写了以空 carrier 调用、仍能从负载识别会话并继续 `next()` 的用例；17 项 Host 测试全绿。`core.js` 对 0.4 的 `TurnEndReasonMap`（含 `error.error`、`interrupted`、`forked`）的分类与既有测试一致。
+4. **当前工作目录**：0.4 的 `Session.header.cwd` 继续表示原始项目，Host 移动后的当前目录由 `workingDirectory.get(session)` 提供。通知插件的目录回退标签新增服务优先读取测试；记忆插件的 pre-step、工具、命令、会话结束事件都改用当前目录，并新增 `W-06`，用临时 SQLite 与工作区预设验证从服务读取 `D:/Moved/Current` 而非原始 header。
+5. **工具生命周期**：记忆插件的 8 个 `ctx.tools.register` 描述符纳入 `ctx.effect`；接线测试仍确认 8 个工具、2 个命令、3 条路由、3 个钩子，且 disposer 可释放。
+6. **未改动的客户端 API**：0.4 实时 `cordis_inspect` 与源码确认 `settings.general.item`、`sidebar.panellist`、`main`、`shell.overlay`、`ctx.locale` 与 `shortcuts` 仍提供原签名 / 注册方式；React 19 可用的 `createElement`、hooks、`useSyncExternalStore` 无移除项。便签墙 3.1.0 仅发布清单与版本范围更新，数据格式和 CSS / DOM 契约不变；其 bundle 在隔离 0.4 实例中由真实运行时提供。
+
+### 范围与未重跑项
+
+- 当前验证的是 **0.4.0-alpha.1**；`^0.4.0-alpha.1` 之外（含 0.5）不保证。更低 DSH 会被 `engines.dsh` 拒绝，不提供豁免。
+- 旧版历史记录中的便签墙 69 项交互 E2E、记忆面板的逐按钮人工巡检是在 0.2.2 / 0.3.0 环境完成的，本次没有在新版上重放整套浏览器交互脚本；本次 0.4 结论来自真实运行时安装 / 组合 / 启动、bundle 服务、Host 路由探测与自动测试。对通知和记忆的 0.4 新接口均补了针对性回归测试。
+
+### 复跑命令
+
+```powershell
+node scripts/verify-repo.mjs
+npm test --prefix dsh-completion-notify
+npm test --prefix dsh-selective-memory
+pwsh -NoProfile -File scripts/verify-install.ps1
+```
+
+---
+
+## 历史记录：DSH Desktop 0.2.2-rc.1 时代的安装与加载验证
+
+> 以下内容只作历史存档，版本、插件数量（含已移除的插件）与旧 API 结论不对应本仓库当前状态。当前结论以上方 0.4.0-alpha.1 一节为准。
 
 > **2026-11-16 更新**：`dsh-style-studio` 已从本仓库移除（插件源码、索引条目与本机安装副本均已删除）。
 > 下文 2026-11-07 的首次全链路验证与各插件增量记录中，凡涉及 `dsh-style-studio` 的内容仅作历史存档，

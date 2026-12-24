@@ -2,17 +2,15 @@
 
 一组自研的 [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) Web 插件，在本机 DSH Desktop 上日常使用。每个插件都是独立的文件夹、独立的 npm 包（`@local/dsh-*`），可以单独安装、单独卸载。
 
-**当前适配版本：DSH Desktop `0.2.2-rc.5`**（Windows 11 实测；各插件 README 注明自己的实测版本）。所有插件均为纯 ESM，无第三方 npm 依赖、无需构建步骤。
-
-其中 `dsh-selective-memory` 需要 DSH `0.3.0-rc.2`（已在 Desktop `0.3.0-rc.2` 实测）；其余两个插件在 Desktop `0.2.2-rc.5` 上实测。
+**当前适配版本：DSH Desktop `0.4.0-alpha.1`**（Windows 11 实测）。三个插件都在 `package.json` 的 `engines.dsh` 中声明 `^0.4.0-alpha.1`；更低版本会被 DSH 插件管理器拒绝，不冒充兼容。所有插件均为纯 ESM，无第三方 npm 依赖、无需构建步骤。
 
 ## 插件一览
 
 | 插件 | 包名 / 版本 | 功能 | 在 DSH 里从哪里用 |
 | --- | --- | --- | --- |
-| [dsh-completion-notify](dsh-completion-notify/README.md) | `@local/dsh-completion-notify` · 2.0.0 | 会话跑完任务、出错、中断，卡在等你授权/回答，或后台任务结束时，由 DSH 主进程弹出**操作系统通知**，标题写明是哪个会话；可按类别开关、设静音时段、合并突发通知、给未处理的授权补一条提醒，并在设置里看到投递状态与最近记录 | 设置 → 通用 → 「任务完成与等待确认通知」（开关 + 测试通知 + 更多设置） |
-| [dsh-sticky-wall](dsh-sticky-wall/README.md) | `@local/dsh-sticky-wall` · 3.0.0 | 左侧栏的**便签墙**：任何页面按 `⌘/Ctrl + Shift + K` 就能浮出记录框，Enter 就把想法落到墙上；整页负责找回、置顶、六种纸色、搜索、编辑与撤销删除，长短不一的便签用浏览器原生多列紧密排列。处理完的便签点「完成」收进「已完成」，不占墙面、随时可恢复。**只做便签**：不关联会话，也不再收藏会话文字 | 左侧栏「便签墙」+ 全局快捷键 |
-| [dsh-selective-memory](dsh-selective-memory/README.md) | `@local/dsh-selective-memory` · 0.2.0 | **默认不记、默认不带**的选择性记忆：本地 SQLite、五种记忆类型、会话级读写闸门与记忆空间；左侧栏「记忆」管理面板可审核候选与反思、筛选和搜索记忆库、置顶或删除记忆、新建空间，并查看策略、注入与审计记录 | 左侧栏「记忆」+ `/memory`、`/remember` 命令 |
+| [dsh-completion-notify](dsh-completion-notify/README.md) | `@local/dsh-completion-notify` · 2.1.0 | 会话跑完任务、出错、中断，卡在等你授权/回答，或后台任务结束时，由 DSH 主进程弹出**操作系统通知**，标题写明是哪个会话；可按类别开关、设静音时段、合并突发通知、给未处理的授权补一条提醒，并在设置里看到投递状态与最近记录 | 设置 → 通用 → 「任务完成与等待确认通知」（开关 + 测试通知 + 更多设置） |
+| [dsh-sticky-wall](dsh-sticky-wall/README.md) | `@local/dsh-sticky-wall` · 3.1.0 | 左侧栏的**便签墙**：任何页面按 `⌘/Ctrl + Shift + K` 就能浮出记录框，Enter 就把想法落到墙上；整页负责找回、置顶、六种纸色、搜索、编辑与撤销删除，长短不一的便签用浏览器原生多列紧密排列。处理完的便签点「完成」收进「已完成」，不占墙面、随时可恢复。**只做便签**：不关联会话，也不再收藏会话文字 | 左侧栏「便签墙」+ 全局快捷键 |
+| [dsh-selective-memory](dsh-selective-memory/README.md) | `@local/dsh-selective-memory` · 0.3.0 | **默认不记、默认不带**的选择性记忆：本地 SQLite、五种记忆类型、会话级读写闸门与记忆空间；左侧栏「记忆」管理面板可审核候选与反思、筛选和搜索记忆库、置顶或删除记忆、新建空间，并查看策略、注入与审计记录 | 左侧栏「记忆」+ `/memory`、`/remember` 命令 |
 
 ## 安装
 
@@ -77,15 +75,15 @@ Agent 会调用插件管理器完成同样的「安装 + 启用」流程（需�
 dsh plugin --profile <profile> add "link:D:\github\dsh-plugins\dsh-sticky-wall"
 ```
 
-DSH `0.2.2` 的这条命令会在安装依赖后**自动把组合包加入 profile 的 `dsh.profile.bundles`**；重启该 profile 生效。Desktop 的 `desktop` profile 建议用方式 A/B，由桌面端自己管理依赖。
+DSH `0.4` 的这条命令会在安装依赖后**自动把组合包加入 profile 的 `dsh.profile.bundles`**；重启该 profile 生效。Desktop 的 `desktop` profile 建议用方式 A/B，由桌面端自己管理依赖。
 
 ## 兼容性与验证
 
-- 测试环境：Windows 11；`dsh-completion-notify` / `dsh-sticky-wall` 在 **DSH Desktop 0.2.2-rc.1 / rc.5** 上验证，`dsh-selective-memory` 在 **DSH Desktop 0.3.0-rc.2** 上验证。
-- `dsh-selective-memory` 0.2.0 通过 59 项自动测试（Host、HTTP 面板、客户端注册与样式约束）和 DSH Desktop `0.3.0-rc.2` 的真实界面验证；详见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。
-- `dsh-selective-memory` 0.2.0 已发布到 GitHub，并以固定 commit 的 GitHub 来源安装到当前 desktop profile（`application: applied`，安装目录为真实包副本而非本地 link）；索引把该插件固定到包含 `./host` 子路径导出的 `62ab899` 提交。
-- 每个插件都在隔离的临时 profile 中用 DSH 自己的运行时完成过「安装 → 组合 → 启动 → 客户端 bundle 提供」全链路验证，详见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。
-- 更低版本的 DSH 缺少部分 API（如 `settings.general.item`、`conversation.view` 等插槽），未做兼容，可能无法加载；升级 DSH 后建议先看 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)。
+- 测试环境：Windows 11、DSH Desktop **`0.4.0-alpha.1`**（内嵌 Node `24.22.3`、pnpm `11.28.5`）。三个插件均已更新 `engines.dsh` 并通过隔离 profile 的 0.4 全链路验证。
+- 自动测试共 **106 项**全绿：`dsh-completion-notify` 46 项（核心规则 29 + Host 接线 17），`dsh-selective-memory` 60 项（Host、HTTP 面板、工作目录适配、客户端注册与样式约束）；`dsh-sticky-wall` 为纯浏览器插件，由真实 0.4 bundle 服务与隔离安装链路覆盖。
+- `scripts/verify-install.ps1` 在 `0.4.0-alpha.1` 上通过 **30 项检查**：三个插件均安装、进入组合、Host 启动并列出客户端 bundle。`dsh-selective-memory` 0.3.0 的 0.4 面板与状态路由也已实测返回 200；详见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。
+- 0.4 适配要点：`dsh-selective-memory` 的组合行改用包根名（0.4 的客户端扫描会忽略 `/host` 子路径行）；通知和记忆插件读取 `workingDirectory` 服务而非只信原始 `session.header.cwd`；通知插件从 `user-questions/request` 负载取 Agent，不再依赖 0.4 已不暴露属性的 scoped carrier。
+- 全部插件已声明 `engines.dsh: "^0.4.0-alpha.1"`，更低版本会被 DSH 明确拒绝；升级 DSH 后请先看 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)。
 - 全部插件不依赖第三方 npm 包，也不需要编译；没有 `node_modules`。
 
 ## 安全与隐私
@@ -102,14 +100,14 @@ DSH `0.2.2` 的这条命令会在安装依赖后**自动把组合包加入 profi
 dsh-plugins/
 ├─ dsh-completion-notify/   # 每个插件：独立的 package.json + cordis.patch.yml + 源码 + README
 ├─ dsh-sticky-wall/
-├─ dsh-selective-memory/    # 选择性记忆 Host 半 + 左侧栏管理面板（需 DSH 0.3.0-rc.2）
+├─ dsh-selective-memory/    # 选择性记忆 Host 半 + 左侧栏管理面板（需 DSH 0.4.x）
 ├─ index.json               # DSH 插件市场索引（format 1），供「发现」标签使用
 ├─ docs/
 │  ├─ INSTALL.md            # 安装 / 升级 / 卸载 / 排错
 │  ├─ COMPATIBILITY.md      # 兼容性矩阵与版本说明
 │  ├─ DEVELOPMENT.md        # 插件结构、开发、构建与发布流程
 │  ├─ DESIGN.md             # 各插件共用的视觉规则与 kill-ai-slop 复查记录
-│  └─ VERIFICATION.md       # 在 DSH 0.2.2-rc.1 / rc.5 / 0.3.0-rc.2 上的实测记录
+│  └─ VERIFICATION.md       # DSH 0.4.0-alpha.1 当前验证与历史实测记录
 ├─ scripts/
 │  ├─ generate-index.mjs    # 重新生成 index.json
 │  ├─ verify-repo.mjs       # 仓库静态校验
@@ -129,13 +127,13 @@ node scripts/generate-index.mjs   # 需要提交后重新生成索引
 
 ## English
 
-Three personal [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) web plugins, each an independent package (`@local/dsh-*`), verified on **DSH Desktop 0.2.2-rc.1 / rc.5** and, for selective memory, **0.3.0-rc.2** (each plugin's README states the version it was tested on).
+Three personal [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) web plugins, each an independent package (`@local/dsh-*`), verified on **DSH Desktop 0.4.0-alpha.1**. Each manifest declares `engines.dsh: ^0.4.0-alpha.1`.
 
 | Plugin | What it does |
 | --- | --- |
 | `dsh-completion-notify` | OS notifications (task finished / errored / waiting for approval or answer / background job done) sent by the DSH host, titled with the session, with per-category switches, quiet hours, burst digests, an approval reminder, delivery health, and recent history. |
 | `dsh-sticky-wall` | A notes-only sticky wall in the left sidebar, plus `⌘/Ctrl + Shift + K` anywhere to capture a note with Enter; the browser's own multi-column layout packs notes of any height. The wall handles search, pinning, six paper colors, editing in a shared dialog, and undoable deletes; handled notes move to a Done shelf and can be restored. No session coupling and no chat bookmarks. |
-| `dsh-selective-memory` | Selective memory that remembers and injects nothing by default: a local SQLite store, five memory kinds, per-session read/write gates, and isolated memory spaces. The left-sidebar Memory panel reviews candidates and reflections, searches and filters the library, pins or deletes memories, creates spaces, and shows policies, injections, and audit events. Requires DSH 0.3.0-rc.2. |
+| `dsh-selective-memory` | Selective memory that remembers and injects nothing by default: a local SQLite store, five memory kinds, per-session read/write gates, and isolated memory spaces. The left-sidebar Memory panel reviews candidates and reflections, searches and filters the library, pins or deletes memories, creates spaces, and shows policies, injections, and audit events. Requires DSH 0.4.x. |
 
 **Install (offline):** clone this repo, open **Plugins → Add plugin** in DSH Desktop, and paste the absolute path of one plugin folder (for example `D:\github\dsh-plugins\dsh-sticky-wall`). Install and enable it, then repeat for the others.
 

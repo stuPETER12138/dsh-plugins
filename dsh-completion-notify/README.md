@@ -1,10 +1,12 @@
 # 任务完成与等待确认通知 · Completion Notify
 
-> 包名 `@local/dsh-completion-notify` · 版本 2.0.0 · 已在 DSH Desktop 0.2.2-rc.5 上实测
+> 包名 `@local/dsh-completion-notify` · 版本 2.1.0 · 已在 DSH Desktop 0.4.0-alpha.1 上实测
 
 会话**跑完任务**、**出错或中断**，**卡在等你授权 / 回答**，或**后台任务结束**时，由 DSH 主进程弹出系统通知。页面被覆盖、最小化，甚至关掉，都不影响提醒；而你正盯着这个会话看时，完成类通知不会打扰。
 
 2.0 是一次从第一性原理重写：检测、判断、投递、偏好四层各归其位，Windows 上改用**常驻通知助手**，单条通知从约 600 ms 降到约 10 ms。
+
+2.1.0 适配 DSH 0.4：声明 `engines.dsh: ^0.4.0-alpha.1`，提问提醒从 `user-questions/request` 负载读取 Agent/Session（0.4 的 scoped carrier 不再暴露 `this.agent`），目录回退标签优先读取 Host 的 `workingDirectory` 服务。通知规则、偏好文件格式与设置行位置不变。
 
 ## 为什么由主进程发通知
 
@@ -74,7 +76,7 @@ Electron 渲染进程里的 `Notification` 在页面被隐藏、被遮挡或窗�
 
 1. **方式 B：从本地文件夹安装（桌面端推荐、可离线）**：DSH Desktop 左侧栏「插件」→ 右上角「添加插件」→ 填本插件文件夹的**绝对路径** →「安装」→「立即启用」。
 2. **方式 A：从插件索引安装**：插件页「发现」标签 →「添加索引源」→ 填 `https://raw.githubusercontent.com/stuPETER12138/dsh-plugins/main/index.json` → 找到本插件 →「安装」→「立即启用」。索引方式**需要本机能访问 GitHub**。
-3. **方式 D：命令行（`dsh` CLI profile）**：`dsh plugin --profile <profile> add "link:<本插件绝对路径>"`，DSH 0.2.2 会自动把它写进该 profile 的 `dsh.profile.bundles`，重启 profile 后生效；Desktop 的 `desktop` profile 请用方式 A / B。
+3. **方式 D：命令行（`dsh` CLI profile）**：`dsh plugin --profile <profile> add "link:<本插件绝对路径>"`，DSH 0.4 会自动把它写进该 profile 的 `dsh.profile.bundles`，重启 profile 后生效；Desktop 的 `desktop` profile 请用方式 A / B。
 
 也可以直接让 DSH 里的 Agent 安装（方式 C），效果与方式 B 相同。
 
@@ -145,10 +147,11 @@ Electron 渲染进程里的 `Notification` 在页面被隐藏、被遮挡或窗�
 
 ## 兼容性
 
-- **实测环境**：DSH Desktop `0.2.2-rc.5`、Windows 11、Node 24.21.0 / pnpm 11.28.5。
-- **用到的扩展点**：Host 侧 `ctx.on('session/event')`、`ctx.on('user-questions/request')`、`ctx.webServer.register`、`ctx.get('sessionTitle')`、`ctx.effect` 与 `inject = ['webServer']`；浏览器侧 `slots`（`settings.general.item`、`shell.overlay`）与 `locale`。
+- **实测环境**：DSH Desktop `0.4.0-alpha.1`、Windows 11、内嵌 Node 24.22.3 / pnpm 11.28.5。自动测试 46 项（核心 29 + Host 接线 17）全绿；隔离 profile 完成安装、组合、Host 启动、路由与客户端 bundle 验证。
+- **版本范围**：`engines.dsh: ^0.4.0-alpha.1`。更低版本的 DSH 会被插件管理器拒绝；0.4 的后续兼容版本可安装，0.5 起需要重新验证。
+- **用到的扩展点**：Host 侧 `ctx.on('session/event')`、`ctx.on('user-questions/request')`（Agent 取自请求负载）、`ctx.webServer.register`、`ctx.get('sessionTitle')`、`ctx.get('workingDirectory')`、`ctx.effect` 与 `inject = ['webServer']`；浏览器侧 `slots`（`settings.general.item`、`shell.overlay`）与 `locale`。
 - **平台差异**：Windows 走常驻助手（实测）；macOS 用 `osascript`（带 Glass 提示音）、Linux 用 `notify-send`，两者都是一次性进程且忽略静音标志，未在本仓库验证。
-- **版本差异**：依赖 0.2.x 的客户端模块格式（`window.__ModuleLoader__`）与席位名；更低版本缺少 `settings.general.item` 等插槽。
+- **升级说明**：0.4 仍支持通过 `settings.general.item` 添加设置行；新版的 `settings.general.group.notifications.item` 是可选分组，并非本插件的前置条件。数据文件与 localStorage 迁移逻辑均未改变。
 
 ## 已知限制
 

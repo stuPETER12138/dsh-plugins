@@ -4,12 +4,12 @@
 
 | 项目 | 值 |
 | --- | --- |
-| DSH | DeepSeek Harness **Desktop 0.2.2-rc.5**（较早的记录来自 `0.2.2-rc.1`，见 [COMPATIBILITY.md](COMPATIBILITY.md)） |
+| DSH | DeepSeek Harness **Desktop 0.4.0-alpha.1**（见 [COMPATIBILITY.md](COMPATIBILITY.md)） |
 | 系统 | Windows 11（实测） |
-| 运行时 | Node `24.21.0`，pnpm `11.28.5`（Desktop 自带） |
+| 运行时 | 内嵌 Node `24.22.3`，pnpm `11.28.5`（Desktop 自带） |
 | 插件依赖 | 无第三方 npm 依赖、无需构建 |
 
-> `dsh-selective-memory` 0.2.0 需要 DSH Desktop `0.3.0-rc.2`（已在该版本实测）；它不适用于只含 0.2.2 API 的旧版 DSH。其余两个插件在 0.2.2-rc.5 上验证。
+> 当前三个插件都声明 `engines.dsh: ^0.4.0-alpha.1`，只面向 DSH 0.4.x；更低版本会被插件管理器拒绝。`dsh-selective-memory` 还需 Node >= 24。旧版插件与旧版 DSH 的兼容记录见 [COMPATIBILITY.md](COMPATIBILITY.md)。
 
 > 插件在 DSH 的 Host 进程内以本机代码运行，权限与你当前用户相同。只安装你信任来源的插件。
 
@@ -113,7 +113,7 @@ Agent 会调用 `plugin_manager` 的安装操作，效果与方式 B 相同（�
 dsh plugin --profile myprofile add "link:D:\github\dsh-plugins\dsh-sticky-wall"
 ```
 
-- DSH `0.2.2` 的 `dsh plugin` 会在 pnpm 安装成功后，**自动把组合包加入该 profile `package.json` 的 `dsh.profile.bundles`**。
+- DSH `0.4` 的 `dsh plugin` 会在 pnpm 安装成功后，**自动把组合包加入该 profile `package.json` 的 `dsh.profile.bundles`**。
 - 装完后重启该 profile（重新执行 `dsh --profile myprofile ...`）才会加载。
 - 如果安装的是 Git spec（形如 `git+https://...#<commit>&path:/<dir>`，即插件索引生成的地址），在 Windows 的 `cmd.exe` 下必须把整个 spec 用**单引号再包一层**，否则 `&` 会被命令解释器截断；从插件页 / 索引安装时由 Host 直接调用 pnpm，不存在这个问题。
 - 如果目标是 Desktop 的 `desktop` profile：不要从外部 CLI 改它，使用方式 A/B，让桌面端自己管理依赖与锁。
@@ -126,7 +126,7 @@ dsh plugin --profile myprofile add "link:D:\github\dsh-plugins\dsh-sticky-wall"
 1. **插件页 → 已安装插件**：能看到对应组合包卡片，行状态为运行中（开关为开）。若显示异常，卡片/详情页会给出原因。
 2. **对应入口出现**：
    - `dsh-completion-notify`：设置 → 通用 → 「任务完成与等待确认通知」一行（开关、测试通知、「更多设置」里的类别开关 / 静音时段 / 投递健康 / 最近通知）。
-   - `dsh-sticky-wall`：左侧栏「便签墙」；任意页面按 `⌘/Ctrl + Shift + K` 浮出记录框；点便签正文在与记录框同一个对话框里编辑；「未完成 / 已完成」两个页签可完成与恢复。3.0.0 起选中文字不再出现插件的收藏浮条。
+   - `dsh-sticky-wall`：左侧栏「便签墙」；任意页面按 `⌘/Ctrl + Shift + K` 浮出记录框；点便签正文在与记录框同一个对话框里编辑；「未完成 / 已完成」两个页签可完成与恢复。选中文字不再出现插件的收藏浮条。
    - `dsh-selective-memory`：左侧栏「记忆」；有待审核项时先打开「待审核」，否则打开「记忆库」，可在四个页签里审核、搜索、置顶 / 删除、新建空间、查看注入日志并立即巩固。会话级开关仍用 `/memory` 命令。
 3. 功能本身正常使用（每个插件的 README 有「验证生效」小节）。
 
@@ -138,7 +138,7 @@ dsh plugin --profile myprofile add "link:D:\github\dsh-plugins\dsh-sticky-wall"
 
 | 安装方式 | 升级做法 |
 | --- | --- |
-| 本地文件夹 | `git pull`（或替换文件）后重启 DSH Desktop；若插件页对同名包报 `already-installed`，先在插件页卸载，再重新安装并启用。 |
+| 本地文件夹 | `git pull`（或替换文件）后重启 DSH Desktop；若插件页对同名包报 `already-installed`，先在插件页卸载，再重新安装并启用。`engines.dsh` 会强制要求匹配的 DSH 0.4.x。 |
 | 插件索引 | 发现 → 打开条目 → 卸载旧版（已安装页）→ 安装新版 → 立即启用。市场不提供原地升级。 |
 | CLI profile | 先 `dsh plugin --profile <profile> remove <包名>`（或手动从 `dsh.profile.bundles` 移除），再加新路径；重启 profile。 |
 
@@ -197,7 +197,7 @@ git config --file $env:GIT_CONFIG_GLOBAL url."ssh://git@github.com/".insteadOf "
 ① 确认点了「立即启用」且插件页开关是开；② 刷新页面；③ 仍然没有就重启 DSH Desktop（尤其替换过 Host 半代码时）。
 
 **Q6：插件页显示异常/加载失败。**
-先确认 DSH 版本（当前仓库适配 `0.2.2-rc.1`）；版本过旧会缺 API。确认插件文件夹完整（没有被杀软删除文件），必要时卸载重装。
+先确认 DSH 版本（当前仓库适配 `0.4.0-alpha.1`，`engines.dsh` 为 `^0.4.0-alpha.1`）。若提示 `incompatible-version`，说明 DSH 过旧或插件仍是旧版，请同时升级两者；不要用版本豁免绕过。确认插件文件夹完整（没有被杀软删除文件），必要时卸载重装。
 
 **Q7：DSH 提示 profile 文件被占用/锁冲突。**
 不要同时用插件页和外部 CLI 修改同一个 profile；等当前安装任务结束再试。

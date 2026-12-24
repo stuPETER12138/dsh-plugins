@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { test, run } from './runner.mjs'
 import { apply } from '../index.js'
 import { userEvent, assistantEvent } from './helpers.mjs'
+import { openDatabase } from '../src/db.js'
 
 const EXTRACT_JSON = JSON.stringify({
   semantic: [{ title: '依赖管理偏好', content: '用户偏好用 pnpm，不用 npm。', subject: 'user', attribute: 'package_manager', value: 'pnpm', category: 'tooling', confidence: 0.9, importance: 0.6, keywords: ['pnpm', '依赖'], quote: '以后都用 pnpm，别用 npm' }],
@@ -16,8 +20,10 @@ function makeCtx(opts = {}) {
   const routes = []
   const disposers = []
   const llmCalls = []
+  const workingDirectory = opts.workingDirectory
   const ctx = {
     logger: { warn() {}, info() {}, error() {}, debug() {} },
+    get(name) { return name === 'workingDirectory' ? workingDirectory : undefined },
     on(event, fn) { handlers.set(event, fn); return () => {} },
     effect(fn) { const d = fn(); if (typeof d === 'function') disposers.push(d) },
     tools: { register(def) { tools.push(def); return () => {} } },
@@ -34,8 +40,8 @@ function makeCtx(opts = {}) {
       },
     },
   }
-  apply(ctx, { dbPath: ':memory:', idleConsolidateMinutes: 0 })
-  return { ctx, handlers, tools, commands, routes, llmCalls, disposers }
+  apply(ctx, { dbPath: opts.dbPath ?? ':memory:', idleConsolidateMinutes: 0 })
+  return { ctx, handlers, tools, commands, routes, llmCalls, disposers, workingDirectory }
 }
 
 function invokeCommand(commands, name, session, rawInput) {
@@ -138,6 +144,45 @@ test('W-03 pre-step fail-open：recall 抛错时仍调用 next 并原样返回',
   assert.equal(nextCalls, 1)
   assert.equal(decision.messages.length, 1)
   assert.equal(decision.messages[0], claimed)
+})
+
+test('W-06 DSH 0.4 工作目录：优先读取 workingDirectory 服务，回退 header.cwd', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-memory-cwd-'))
+  const dbPath = path.join(dir, 'memory.db')
+  let m = null
+  try {
+    const db = openDatabase(dbPath)
+    const now = Date.now()
+    db.prepare('INSERT INTO spaces(id, name, kind, description, created_at) VALUES (?, ?, ?, ?, ?)')
+      .run('profile', 'profile', 'profile', '', now)
+    db.prepare('INSERT INTO workspace_policy(workspace_path, read_mode, write_mode, read_spaces_json, write_space, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run('D:/Moved/Current', 'auto', 'candidates', JSON.stringify(['profile']), 'profile', now)
+    db.close()
+
+    const workingDirectory = {
+      calls: 0,
+      get() {
+        this.calls += 1
+        return 'D:/Moved/Current'
+      },
+    }
+    m = makeCtx({ dbPath, workingDirectory })
+    const session = { id: 'wire-cwd', header: { cwd: 'D:/Original/Project' } }
+    const res = await invokeCommand(m.commands, 'memory', session, 'status')
+    assert.equal(res.kind, 'success', res.text)
+    assert.match(res.text, /read_mode=auto/)
+    assert.match(res.text, /write_mode=candidates/)
+    assert.match(res.text, /read_spaces=\[profile\]/)
+    assert.match(res.text, /write_space=profile/)
+    assert.ok(workingDirectory.calls > 0, 'plugin should read the current directory from workingDirectory')
+  } finally {
+    if (m) {
+      for (const dispose of [...m.disposers].reverse()) {
+        try { await dispose() } catch {}
+      }
+    }
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test('W-04 HTTP 面板：loopback 状态 JSON、非 loopback 403；action 审批可用', async () => {

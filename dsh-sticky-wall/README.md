@@ -1,10 +1,12 @@
 # 便签墙 · Sticky Wall
 
-> 包名 `@local/dsh-sticky-wall` · 版本 3.0.0 · 已在 DSH Desktop 0.2.2-rc.5 上实测启用
+> 包名 `@local/dsh-sticky-wall` · 版本 3.1.0 · 已在 DSH Desktop 0.4.0-alpha.1 上实测启用
 
 一个只做便签的墙：想法出现的那一瞬间先记下来，以后再找回去，处理完就收走。**任何页面上按一次 `⌘/Ctrl + Shift + K`** 会浮出记录框，写完 Enter 就走；左侧栏的整页便签墙负责找回、搜索、置顶、编辑与完成。便签只存在本机浏览器，不关联会话，也不再把会话文字收藏成书签。
 
 3.0.0 是一次减法重建：删掉会话书签之后，插件不再读取 Session、Workspace 或聊天选区，只剩「捕获、留存、找回、完成」四件事。
+
+3.1.0 是 DSH 0.4 兼容发布：声明 `engines.dsh: ^0.4.0-alpha.1`。核对并沿用 0.4 的 `sidebar.panellist`、`main`、`shell.overlay`、`locale` 与可选 `shortcuts` 接口；功能、主题和 `localStorage` 数据格式不变。
 
 ## 3.0.0 改了什么
 
@@ -57,7 +59,7 @@
 
 1. **方式 B：从本地文件夹安装（桌面端推荐、可离线）**：DSH Desktop 左侧栏「插件」→ 右上角「添加插件」→ 填本插件文件夹的**绝对路径**（本机为 `D:\github\dsh-plugins\dsh-sticky-wall`）→「安装」→「立即启用」。
 2. **方式 A：从插件索引安装**：插件页「发现」标签 →「添加索引源」→ 填 `https://raw.githubusercontent.com/stuPETER12138/dsh-plugins/main/index.json` → 找到本插件 →「安装」→「立即启用」。索引方式**需要本机能访问 GitHub**。
-3. **方式 D：命令行（`dsh` CLI profile）**：`dsh plugin --profile <profile> add "link:<本插件绝对路径>"`。DSH 0.2.2 会自动把它写进该 profile 的 `dsh.profile.bundles`，重启 profile 后生效；Desktop 的 `desktop` profile 请用方式 A / B，不要从外部 CLI 改。
+3. **方式 D：命令行（`dsh` CLI profile）**：`dsh plugin --profile <profile> add "link:<本插件绝对路径>"`。DSH 0.4 会自动把它写进该 profile 的 `dsh.profile.bundles`，重启 profile 后生效；Desktop 的 `desktop` profile 请用方式 A / B，不要从外部 CLI 改。
 
 也可以直接让 DSH 里的 Agent 安装（方式 C），效果与方式 B 相同。
 
@@ -79,7 +81,8 @@
 
 ## 兼容性
 
-- **实测环境**：DSH Desktop 0.2.2-rc.5、Windows 11、Node 24.21.0 / pnpm 11.28.5；隔离实例 E2E 69 项断言全绿，其中深色卡片正文对比度最低 7.03:1、时间 4.88:1。
+- **实测环境**：DSH Desktop `0.4.0-alpha.1`、Windows 11、内嵌 Node `24.22.3` / pnpm `11.28.5`；隔离 profile 完成安装、组合、Host 启动与客户端 bundle 验证，实时 `cordis_inspect` 确认 `sidebar.panellist`、`main` 与 `shell.overlay` 注册仍有效。
+- **版本范围**：`engines.dsh: ^0.4.0-alpha.1`。更低版本的 DSH 会被插件管理器拒绝，0.5 起需要重新验证。
 - **运行位置**：纯浏览器侧插件（`dsh.client.platform = web`），依赖客户端模块系统 `window.__ModuleLoader__`、`slots`（`sidebar.panellist`、`main`、`shell.overlay`）、`locale`，以及可选的 `shortcuts`；Host 半边的 `index.js` 是空实现，只为让 Loader 行存在。
 - **不再依赖**：`sessions`、`workspaces`、`uiWorkspace`、`uiConversation`、`conversation.chat.text-interaction`。这些服务或插槽缺失不会影响本插件。
 - **可选依赖**：`shortcuts` 服务缺失时，记录框的快捷键不注册，标题旁不显示键帽；侧栏入口、整页记录、搜索、编辑、完成等照常。快捷键组合被宿主占用时注册会抛错，插件捕获后同样降级。

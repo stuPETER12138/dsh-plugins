@@ -27,9 +27,10 @@ dsh-plugins/
 ```jsonc
 {
   "name": "@local/dsh-sticky-wall",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "type": "module",
   "main": "index.js",
+  "engines": { "dsh": "^0.4.0-alpha.1" },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -42,15 +43,15 @@ dsh-plugins/
     "bundle": { "patch": "./cordis.patch.yml" },
     "client": {
       "platform": "web",
-      "immediately": true,
-      "inject": ["@deepseek-ai/dsh-client-ui-settings", "@deepseek-ai/dsh-client-locale"]
+      "immediately": true
     }
   }
 }
 ```
 
 - `dsh.bundle.patch`：指向 bundle patch 文件；没有它，插件管理器会拒绝安装（`not-a-bundle`）。
-- `dsh.client`：浏览器半的声明。`platform: "web"` 表示 Web 客户端加载；`immediately: true` 表示随客户端启动立即加载；`inject` 列出这个浏览器模块依赖的 DSH 客户端模块（模块解析顺序）。
+- `engines.dsh`：必须声明非空、非 `workspace:` 的支持范围；当前基线为 `^0.4.0-alpha.1`。安装与组合按此范围检查。
+- `dsh.client`：浏览器半的声明。`platform: "web"` 表示 Web 客户端加载；`immediately: true` 表示随客户端启动立即加载；`inject` 可选，列出启动前需预加载的 DSH 客户端包（只使用模块表里的 React 时无需声明）。
 - `files`：**对 Git 安装很重要**——通过 `git+https://...#commit&path:/<dir>` 安装时，pnpm 会按 npm pack 规则打包，`files` 之外的文件不会进入安装结果。务必把运行时需要的文件（`index.js`、`client.js`、`cordis.patch.yml`、`locale/*.json`、`icon.svg`）都列全。
 
 ### 2. `cordis.patch.yml`
@@ -63,11 +64,11 @@ dsh-plugins/
       config: {}          # 可选：该行插件配置，会传给 apply(ctx, config)
 ```
 
-一行 = 插件的一个 Host 条目。`id` 必须在整个 profile 里唯一；`name` 必须是包名（或包内子路径模块）。插件若需要可配置参数（如价目表、清理窗口），在 `config` 下写默认值，并在 README 里说明如何覆盖。
+一行 = 插件的一个 Host 条目。`id` 必须在整个 profile 里唯一；声明了 `dsh.client` 的 bundle 必须使用**包根名**（DSH 0.4 的客户端扫描不识别 `/host` 这样的子路径行），未声明浏览器半的纯 Host 插件才可按需使用包子路径。插件若需要可配置参数（如价目表、清理窗口），在 `config` 下写默认值，并在 README 里说明如何覆盖。
 
 ### 3. Host 半 `index.js`
 
-普通 ESM 模块，导出 Cordis 插件入口（本仓库均为命名导出 `apply(ctx, config)`）。它只能在 DSH Host 进程内运行，可以使用 `node:` 内置模块和 DSH 提供的公开 Service（`ctx.sessionPersistence`、`ctx.sessionQuery`、`ctx.attachments`、`ctx.webServer` 等）。约定：
+普通 ESM 模块，导出 Cordis 插件入口（本仓库均为命名导出 `apply(ctx, config)`）。它只能在 DSH Host 进程内运行，可以使用 `node:` 内置模块和 DSH 提供的公开 Service（`ctx.webServer`、`ctx.tools`、`ctx.commands`、`ctx.llm` 等）。读取会话当前目录应使用可选的 `ctx.get('workingDirectory')`，因为 `session.header.cwd` 在 0.4 继续表示原始项目。约定：
 
 - 入口要**容错**：插件加载失败不应让整个 profile 崩溃；`apply` 内部用 `try/catch` 包住可失败的操作，并 `ctx.logger` 记录。
 - HTTP 路由只允许回环访问（校验 peer 地址 / `Host` / `Origin`），响应加 `cache-control: no-store`，不在插件目录写文件。
@@ -131,10 +132,12 @@ $cli = 'D:\Software\DeepseekHarness\resources\runtime\cli\bin\dsh.cmd'
 
 ### 单元测试
 
-插件都没有构建步骤，`client.js` 就是源文件。目前带单元测试的是 `dsh-completion-notify`。直接运行测试文件本身：
+插件都没有构建步骤，`client.js` 就是源文件。`dsh-completion-notify` 与 `dsh-selective-memory` 带自动测试。直接运行测试文件本身：
 
 ```powershell
 node dsh-completion-notify/test/core.test.mjs
+node dsh-completion-notify/test/host.test.mjs
+npm test --prefix dsh-selective-memory
 ```
 
 （`node --test dsh-completion-notify/test/core.test.mjs` 也行，但测试运行器会给每个文件起子进程；在禁止管道 stdio 的受限环境里会以 `EPERM` 失败，直接执行文件则是在当前进程内跑。）
@@ -145,7 +148,7 @@ node dsh-completion-notify/test/core.test.mjs
 
 | 脚本 | 作用 |
 | --- | --- |
-| `node scripts/verify-repo.mjs` | 静态校验：manifest、bundle patch、exports、JS 语法、locale、机器绝对路径/敏感信息扫描、README 是否齐全 |
+| `node scripts/verify-repo.mjs` | 静态校验：manifest、`engines.dsh`、客户端包根行、bundle patch、exports、JS 语法、locale、机器绝对路径/敏感信息扫描、README 是否齐全 |
 | `node scripts/generate-index.mjs` | 重新生成 `index.json`（读取各插件 package.json + locale + icon，固定到当前 Git commit） |
 | `powershell -File scripts/verify-install.ps1` | 在隔离的临时 profile 里用 DSH 运行时逐个安装并启动验证（参数见 `-Help` 或脚本头注释） |
 
@@ -157,6 +160,8 @@ node dsh-completion-notify/test/core.test.mjs
    ```powershell
    node scripts/verify-repo.mjs
    node dsh-completion-notify/test/core.test.mjs
+   node dsh-completion-notify/test/host.test.mjs
+   npm test --prefix dsh-selective-memory
    ```
 
 3. 提交代码（**先提交插件代码**）：

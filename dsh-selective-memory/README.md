@@ -1,11 +1,13 @@
 # dsh-selective-memory · DSH 选择性记忆
 
-> 给 DeepSeek Harness（DSH 0.3.0-rc.2）用的**默认不记、默认不带**的选择性记忆插件。
-> 一份本地 SQLite、五种记忆类型（semantic / episodic / procedural / working / reflective）、两个独立闸门（read / write）、一个 attach 模型（space），以及 0.2.0 新增的左侧栏管理面板。
+> 给 DeepSeek Harness（DSH 0.4）用的**默认不记、默认不带**的选择性记忆插件。
+> 一份本地 SQLite、五种记忆类型（semantic / episodic / procedural / working / reflective）、两个独立闸门（read / write）、一个 attach 模型（space），以及左侧栏管理面板。
 
 设计文档见 [`DESIGN.md`](./DESIGN.md)；可执行 DDL 见 [`schema.sql`](./schema.sql)。
 
-当前版本：`0.2.0`（已在 DSH Desktop `0.3.0-rc.2` 实测）。
+当前版本：`0.3.0`（已在 DSH Desktop `0.4.0-alpha.1` 实测）。`engines.dsh` 为 `^0.4.0-alpha.1`。
+
+0.3.0 适配 DSH 0.4：组合行改回包根名（0.4 的客户端扫描不把 `/host` 子路径行识别为浏览器 bundle）；优先从 `workingDirectory` 服务读取当前会话目录，保留 `header.cwd` 作为回退；工具注册纳入 `ctx.effect` 生命周期。SQLite 数据格式与已有 `memory.db` 不变。
 
 ## 安装
 
@@ -33,7 +35,7 @@ dsh plugin --profile desktop add D:/GitHub/dsh-plugins/dsh-selective-memory
 本地链接安装时，包位于 profile 的 `node_modules/@local/dsh-selective-memory` link 下；从索引 / GitHub 安装时则是固定到 commit 的 Git 依赖。无论哪种安装，记忆数据都独立放在
 `~/.dsh/dsh-selective-memory/memory.db`（可用 `DSH_HOME` 重定向）。
 
-## 左侧栏管理面板（0.2.0 新增）
+## 左侧栏管理面板（0.2.0 引入）
 
 安装并启用后，左侧栏出现「记忆」入口。点击后在主区域打开整页管理面板，不绑定具体会话；会话级读写开关仍由 `/memory` 命令控制。
 
@@ -123,14 +125,14 @@ npm test                  # 以下五项全部执行
 node test/p1.test.mjs     # 26 tests
 node test/p2.test.mjs     # 20 tests
 node test/p3.test.mjs     # 5 tests
-node test/wiring.test.mjs # 5 tests（mock Cordis ctx + HTTP 面板 + 面板汇总/动作）
+node test/wiring.test.mjs # 6 tests（mock Cordis ctx + HTTP 面板 + 面板汇总/动作 + 0.4 工作目录）
 node test/client.test.mjs # 3 tests（清单、Slot 注册、字典键一致、样式只用主题令牌）
 ```
 
-- 全部用系统 Node 26 的 `node:sqlite`（SQLite 3.54.1）跑通；共 59 个测试全部通过。
-- 用 `dsh plugin --profile memtest add <本目录>` 装入**隔离的临时 DSH_HOME**，`--dump-config` 出现 `# == @local/dsh-selective-memory` 层；
-  真正启动临时 web host 后（带 token 认证）验证 `/selective-memory`（200 HTML）与 `/selective-memory/api/state`（200 JSON），并自动创建了 `memory.db`。
-- **DSH Desktop 0.3.0-rc.2 实测**：在已链接本插件的 desktop profile 重载插件后，左侧栏出现「记忆」；实际完成待审核批准与拒绝、记忆库搜索与置顶、反思标记争议、删除确认、新建空间、立即巩固、刷新、中英界面与浅色/深色主题切换。验证用的临时数据已清理。
+- 全部用系统 Node 26 的 `node:sqlite`（SQLite 3.54.1）跑通；共 **60 个测试**全部通过。
+- 用 DSH 0.4.0-alpha.1 的 CLI 将本目录装入**隔离的临时 DSH_HOME**：`engines.dsh` 通过，`--dump-config` 出现 `# == @local/dsh-selective-memory` 与包根行；Web 服务启动后 `__DSH_BOOT__` 列出本插件并成功提供 0.4 客户端 bundle（200，91,353 字节含内部前缀）。
+- 在同一个隔离实例中实测 `/selective-memory`（200 HTML）、`/selective-memory/api/state`（200 JSON，内置 `profile` 空间可读），并自动创建了 `dsh-selective-memory/memory.db`。
+- 0.4 运行时下 `ctx.tools.register`、`ctx.commands.register`、三条 HTTP 路由和三个事件钩子的接线由 `wiring.test.mjs` 与隔离启动双重覆盖。浏览器面板的静态注册、双语键和主题 token 约束由 `client.test.mjs` 覆盖；本次没有改动面板交互。
 - 若插件页条目暂未刷新出新的标题、图标或版本号，重新打开 **插件** 页或重启 DSH 后由 DSH 重新读取清单；插件功能本身不依赖该显示缓存。
 
 ## 卸载

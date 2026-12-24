@@ -8,6 +8,8 @@
  *  - package.json parses and carries the bundle metadata (`dsh.bundle.patch`);
  *  - every path in `exports` / `main` exists;
  *  - `cordis.patch.yml` inserts a row whose `name` matches the package name;
+ *  - client bundles use a package-root row (DSH 0.4 does not scan subpath rows);
+ *  - `engines.dsh` declares a non-empty, non-workspace compatibility range;
  *  - `files` covers the runtime files a Git install needs;
  *  - `locale/en.json` and `locale/zh.json` parse and expose meta title/description;
  *  - `icon.svg` exists;
@@ -180,6 +182,9 @@ function verifyBundlePatch(dir, manifest, where) {
   const names = [...text.matchAll(/name:\s*(['"])([^'"]+)\1/g)].map((match) => match[2])
   const accepted = names.some((name) => name === manifest.name || name.startsWith(`${manifest.name}/`))
   check(accepted, where, `bundle patch does not insert a row named ${manifest.name} or a package subpath (found: ${names.join(', ') || 'none'})`)
+  if (manifest.dsh?.client !== undefined) {
+    check(names.includes(manifest.name), where, `client bundle patch must insert the package-root row ${manifest.name}; DSH 0.4 does not scan subpath rows as client bundles`)
+  }
   const ids = [...text.matchAll(/(?:^|\s)id:\s*([A-Za-z0-9_.-]+)/gm)].map((match) => match[1])
   check(ids.length > 0, where, 'bundle patch has no row id')
 }
@@ -208,6 +213,12 @@ function verifyManifestMetadata(manifest, where) {
   check(manifest.author !== undefined, where, 'package.json author is missing')
   check(typeof manifest.version === 'string' && SEMVER.test(manifest.version), where, `package.json version ${JSON.stringify(manifest.version)} is not SemVer`)
   check(manifest.type === 'module', where, 'package.json type should be "module"')
+  const dshRange = manifest.engines?.dsh
+  check(
+    typeof dshRange === 'string' && dshRange.trim() !== '' && !dshRange.startsWith('workspace:'),
+    where,
+    'engines.dsh must declare a non-empty semver compatibility range (workspace: is rejected)',
+  )
   const repository = manifest.repository
   check(
     repository !== undefined && `${repository.url ?? ''}`.includes('stuPETER12138/dsh-plugins'),

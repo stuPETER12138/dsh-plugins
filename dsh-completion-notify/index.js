@@ -184,6 +184,22 @@ function readSessionTitle(ctx, session) {
   return ''
 }
 
+/**
+ * The Session's current working directory. Since DSH 0.4 the header names the
+ * original project while `workingDirectory` owns later Host-requested moves;
+ * keep the header as a fallback for isolated tests and reduced profiles.
+ */
+function readSessionCwd(ctx, session) {
+  try {
+    const workingDirectory = typeof ctx?.get === 'function' ? ctx.get('workingDirectory') : undefined
+    const cwd = typeof workingDirectory?.get === 'function' ? workingDirectory.get(session) : undefined
+    if (typeof cwd === 'string' && cwd !== '') return cwd
+  } catch {
+    /* a label fallback must never prevent a notification */
+  }
+  return session?.header?.cwd
+}
+
 // ── runtime ───────────────────────────────────────────────────────────────
 
 /**
@@ -399,8 +415,10 @@ export class Runtime {
   }
 
   /** A user question blocks the turn exactly like an approval does. */
-  onQuestion(request, agent) {
-    const session = agent?.session ?? request?.agent?.session
+  onQuestion(request) {
+    // DSH 0.4 scoped dispatch uses a routing-only carrier: the payload carries
+    // the real Agent and its Session, not `this.agent`.
+    const session = request?.agent?.session
     const sessionId = sessionIdOf(session)
     if (sessionId === undefined) return
     const first = Array.isArray(request?.questions) ? request.questions[0] : undefined
@@ -444,7 +462,7 @@ export class Runtime {
     }
     const taken = new Set(this.#labelOwners.keys())
     const label = resolveLabel(
-      { title: readSessionTitle(this.#ctx, session), cwd: session?.header?.cwd, id: sessionId },
+      { title: readSessionTitle(this.#ctx, session), cwd: readSessionCwd(this.#ctx, session), id: sessionId },
       taken,
     )
     this.#labels.set(sessionId, label)
@@ -711,13 +729,13 @@ export function createRuntime(ctx, options = {}) {
   )
 
   // A waterfall observer: it must always hand the question on to the next
-  // answerer, whatever happens on the way.
+  // answerer, whatever happens on the way. DSH 0.4 passes a routing-only
+  // scoped carrier as `this`; the Agent is read from the request payload.
   ctx.effect(
     () =>
-      ctx.on('user-questions/request', function (request, next) {
+      ctx.on('user-questions/request', (request, next) => {
         try {
-          const agent = this !== undefined && this !== null ? this.agent : request?.agent
-          runtime.onQuestion(request, agent)
+          runtime.onQuestion(request)
         } catch (error) {
           runtimeLogger(runtime).warn?.(`[completion-notify] question observer failed: ${String(error)}`)
         }

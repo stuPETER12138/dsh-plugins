@@ -1,11 +1,14 @@
 {
   "name": "@local/dsh-sticky-wall",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "private": true,
   "description": "A notes-only sticky wall in the DSH Web sidebar: capture with one shortcut, keep notes across windows, find them by search, pin or paper color, and mark them done when handled.",
   "type": "module",
   "main": "index.js",
   "license": "MIT",
+  "engines": {
+    "dsh": "^0.4.0-alpha.1"
+  },
   "author": {
     "name": "stuPETER12138",
     "url": "https://github.com/stuPETER12138"

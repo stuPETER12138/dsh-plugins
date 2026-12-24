@@ -94,7 +94,7 @@ export class SelectiveMemoryService {
   }
 
   // ── events ──────────────────────────────────────────────────────────────
-  onSessionEvent(session, event) {
+  onSessionEvent(session, event, cwd = undefined) {
     try {
       const id = String(session.id)
       const rt = this.rt(id)
@@ -142,8 +142,8 @@ export class SelectiveMemoryService {
             messageIds: rt.buffer.messageIds.slice(),
           }
           rt.buffer = { turn: null, items: [], steps: [], messageIds: [] }
-          const cwd = session?.header?.cwd ?? null
-          this.enqueue(rt, () => this.processTurn(id, cwd, snap))
+          const workspace = cwd ?? session?.header?.cwd ?? null
+          this.enqueue(rt, () => this.processTurn(id, workspace, snap))
           break
         }
         default:

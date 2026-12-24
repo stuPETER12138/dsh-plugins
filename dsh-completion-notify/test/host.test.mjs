@@ -62,6 +62,13 @@ function stubContext(options = {}) {
           },
         }
       }
+      if (name === 'workingDirectory' && typeof options.workingDirectory === 'function') {
+        return {
+          get(entry) {
+            return options.workingDirectory(entry)
+          },
+        }
+      }
       return undefined
     },
     on(name, listener) {
@@ -215,6 +222,25 @@ test('an unknown session still gets a usable label', async () => {
   }
 })
 
+test('a moved Session uses workingDirectory for its fallback label', async () => {
+  const mounted = await mount({
+    workingDirectory(entry) {
+      return entry?.header?.id === 'session-a' ? 'D:\\after-move\\renamed-project' : undefined
+    },
+  })
+  try {
+    mounted.ctx.emit('session/event', session('session-a'), {
+      type: 'turn/end',
+      time: Date.now(),
+      data: { turn: 1, reason: { kind: 'completed' } },
+    })
+    await settle()
+    assert.equal(mounted.channel.shown[0].title, '「renamed-project」任务完成')
+  } finally {
+    await mounted.cleanup()
+  }
+})
+
 test('a session in front of the user suppresses completions but not approvals', async () => {
   const mounted = await mount({ titles: { 'session-a': '演示' } })
   try {
@@ -316,13 +342,16 @@ test('an approval reminder is cancelled by its decision', async () => {
   }
 })
 
-test('a user question is announced once and handed to the next answerer', async () => {
+test('DSH 0.4 scoped carrier carries no agent; a user question still resolves its Session from the payload', async () => {
   const mounted = await mount({ titles: { 'session-a': '演示' } })
   try {
     const agent = { session: session('session-a') }
     let delegated = 0
     for (const listener of mounted.ctx.listeners.get('user-questions/request') ?? []) {
-      const answer = await listener.call({ agent }, { questions: [{ id: 'q1', question: '用哪个分支？' }] }, async () => {
+      // DSH 0.4's Scoped<Agent> carrier is routing-only and exposes no
+      // properties. The request payload is the authoritative Agent source.
+      const request = { agent, questions: [{ id: 'q1', question: '用哪个分支？' }] }
+      const answer = await listener.call({}, request, async () => {
         delegated += 1
         return { answers: [] }
       })
