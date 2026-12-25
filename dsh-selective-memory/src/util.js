@@ -14,6 +14,21 @@ export function normalizeKey(value) {
   return normalizeText(value).toLowerCase()
 }
 
+/** Stable per-space semantic claim identity: normalized subject.attribute. */
+export function semanticClaimKey(subject, attribute) {
+  const s = normalizeKey(subject)
+  const a = normalizeKey(attribute)
+  return s && a ? `${s}|${a}` : null
+}
+
+export function procedureStepKey(step) {
+  return normalizeKey(step).replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/g, '<id>').replace(/\b\d{4,}\b/g, '<n>')
+}
+
+export function procedureSignature(steps) {
+  return sha256((Array.isArray(steps) ? steps : []).map(procedureStepKey).filter(Boolean).join('|'))
+}
+
 export function clamp01(value, fallback = 0.5) {
   const n = Number(value)
   if (!Number.isFinite(n)) return fallback
@@ -42,6 +57,48 @@ export function extractText(content) {
 
 export function messageText(message) {
   return extractText(message?.content)
+}
+
+/**
+ * The current recall query is the latest real user message in the claimed batch.
+ * Memory injections/history from earlier rounds are never concatenated into it.
+ */
+export function latestUserPrompt(messages, fallback = '') {
+  const list = Array.isArray(messages) ? messages : []
+  for (let i = list.length - 1; i >= 0; i--) {
+    const message = list[i]
+    if (!message || message.role !== 'user') continue
+    const sourceKind = message.source?.kind
+    if (sourceKind === 'dsh-selective-memory') continue
+    if (sourceKind && sourceKind !== 'user') continue
+    const text = extractText(message.content)
+    if (text) return text
+  }
+  return normalizeText(fallback)
+}
+
+/** True only when the claimed batch contains a new human-authored user message. */
+export function hasRealUserMessage(messages) {
+  const list = Array.isArray(messages) ? messages : []
+  for (const message of list) {
+    if (!message || message.role !== 'user') continue
+    const sourceKind = message.source?.kind
+    if (sourceKind === 'dsh-selective-memory') continue
+    if (sourceKind && sourceKind !== 'user') continue
+    if (extractText(message.content)) return true
+  }
+  return false
+}
+
+/** Add the read-only current DSH goal to the query without losing the user's latest prompt. */
+export function combineQueryWithGoal(userText, goal) {
+  const user = normalizeText(userText)
+  const objective = normalizeText(goal?.objective)
+  if (!objective || goal?.phase === 'complete') return user.slice(-2000)
+  const goalPart = `当前目标：${truncate(objective, 600)}`
+  const room = Math.max(160, 2000 - goalPart.length - 1)
+  const userPart = user.length > room ? user.slice(-room) : user
+  return [userPart, goalPart].filter(Boolean).join('\n').slice(0, 2000)
 }
 
 export function truncate(text, maxChars) {

@@ -5,7 +5,7 @@ export const EXTRACTION_SYSTEM_PROMPT = [
   '从用户与助手的对话中，抽取值得长期保留的记忆；不确定的用低 confidence；宁少勿滥。',
   '规则：',
   '1. semantic 只记录用户明确陈述或双方明确确认的事实/偏好/约定；助手的猜测、建议、未采纳方案不要记。',
-  '2. 每条 semantic 必须带 quote：逐字摘自本轮用户或助手消息的原文片段；找不到原文就不要输出该条。',
+  '2. 每条 semantic 必须带 quote：逐字摘自本轮用户消息的原文片段；助手消息不能作为 semantic 的唯一证据，找不到用户原话就不要输出该条（助手内容可用于 episodic 摘要）。',
   '3. 不记录一次性临时状态（除非写进 working）；不记录密码、API key、token 等凭据。',
   '4. episodic 概括本轮发生了什么：title、summary、outcome（success/failure/partial/unknown）、decisions、artifacts、lesson（可复用的教训/规律，没有就留空）。',
   '5. procedural 只有在用户明确描述一套流程或步骤时才输出：name、when_to_use、preconditions、steps[]、pitfalls；否则给空数组。',

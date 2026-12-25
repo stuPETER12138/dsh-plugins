@@ -10,7 +10,9 @@
 | --- | --- | --- | --- |
 | [dsh-completion-notify](dsh-completion-notify/README.md) | `@local/dsh-completion-notify` · 2.1.0 | 会话跑完任务、出错、中断，卡在等你授权/回答，或后台任务结束时，由 DSH 主进程弹出**操作系统通知**，标题写明是哪个会话；可按类别开关、设静音时段、合并突发通知、给未处理的授权补一条提醒，并在设置里看到投递状态与最近记录 | 设置 → 通用 → 「任务完成与等待确认通知」（开关 + 测试通知 + 更多设置） |
 | [dsh-sticky-wall](dsh-sticky-wall/README.md) | `@local/dsh-sticky-wall` · 3.1.0 | 左侧栏的**便签墙**：任何页面按 `⌘/Ctrl + Shift + K` 就能浮出记录框，Enter 就把想法落到墙上；整页负责找回、置顶、六种纸色、搜索、编辑与撤销删除，长短不一的便签用浏览器原生多列紧密排列。处理完的便签点「完成」收进「已完成」，不占墙面、随时可恢复。**只做便签**：不关联会话，也不再收藏会话文字 | 左侧栏「便签墙」+ 全局快捷键 |
-| [dsh-selective-memory](dsh-selective-memory/README.md) | `@local/dsh-selective-memory` · 0.3.0 | **默认不记、默认不带**的选择性记忆：本地 SQLite、五种记忆类型、会话级读写闸门与记忆空间；左侧栏「记忆」管理面板可审核候选与反思、筛选和搜索记忆库、置顶或删除记忆、新建空间，并查看策略、注入与审计记录 | 左侧栏「记忆」+ `/memory`、`/remember` 命令 |
+| [dsh-selective-memory](dsh-selective-memory/README.md) | `@local/dsh-selective-memory` · 0.3.0 | **默认不记、默认不带**的选择性记忆：本地 SQLite、五种记忆类型、会话级读写闸门与记忆空间；输入区「记忆」按钮可设置当前会话、按需或自动召回并手动选择本轮记忆；左侧栏「记忆」管理面板可审核候选与反思、筛选和搜索记忆库、置顶或删除记忆、新建空间，并查看策略、注入与审计记录 | 输入区「记忆」+ 左侧栏「记忆」+ 命令后备（[使用手册](dsh-selective-memory/USAGE.md)） |
+
+> **dsh-selective-memory 的 v2 方向（实施中）**：把插件收敛为本地、默认关闭、由用户共治的跨会话记忆层；P0 的注入策略、权限、事务/迁移、召回预算/去噪、来源完整性与本地探针基线已落地，P1 的 claim 元数据、边界窗口与证据冲突收尾也已开始落地，进度见 [P0–P3 路线](dsh-selective-memory/ROADMAP.md)。另见[前沿调研](docs/research/agent-memory-design.md)与 [v2 设计](dsh-selective-memory/DESIGN.md)。当前可运行行为仍以插件 README 和代码为准。
 
 ## 安装
 
@@ -80,7 +82,7 @@ DSH `0.4` 的这条命令会在安装依赖后**自动把组合包加入 profile
 ## 兼容性与验证
 
 - 测试环境：Windows 11、DSH Desktop **`0.4.0-alpha.1`**（内嵌 Node `24.22.3`、pnpm `11.28.5`）。三个插件均已更新 `engines.dsh` 并通过隔离 profile 的 0.4 全链路验证。
-- 自动测试共 **106 项**全绿：`dsh-completion-notify` 46 项（核心规则 29 + Host 接线 17），`dsh-selective-memory` 60 项（Host、HTTP 面板、工作目录适配、客户端注册与样式约束）；`dsh-sticky-wall` 为纯浏览器插件，由真实 0.4 bundle 服务与隔离安装链路覆盖。
+- 自动测试共 **150 项**全绿：`dsh-completion-notify` 46 项（核心规则 29 + Host 接线 17），`dsh-selective-memory` 104 项（Host、P0 回归、P1 claim/窗口/证据/巩固/调度回归、按钮会话设置与手动召回、无需 webServer 的 headless 组合与可选服务注入、HTTP 面板、工作目录适配、客户端注册与样式约束）；`dsh-sticky-wall` 为纯浏览器插件，由真实 0.4 bundle 服务与隔离安装链路覆盖。
 - `scripts/verify-install.ps1` 在 `0.4.0-alpha.1` 上通过 **30 项检查**：三个插件均安装、进入组合、Host 启动并列出客户端 bundle。`dsh-selective-memory` 0.3.0 的 0.4 面板与状态路由也已实测返回 200；详见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。
 - 0.4 适配要点：`dsh-selective-memory` 的组合行改用包根名（0.4 的客户端扫描会忽略 `/host` 子路径行）；通知和记忆插件读取 `workingDirectory` 服务而非只信原始 `session.header.cwd`；通知插件从 `user-questions/request` 负载取 Agent，不再依赖 0.4 已不暴露属性的 scoped carrier。
 - 全部插件已声明 `engines.dsh: "^0.4.0-alpha.1"`，更低版本会被 DSH 明确拒绝；升级 DSH 后请先看 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)。
@@ -107,7 +109,9 @@ dsh-plugins/
 │  ├─ COMPATIBILITY.md      # 兼容性矩阵与版本说明
 │  ├─ DEVELOPMENT.md        # 插件结构、开发、构建与发布流程
 │  ├─ DESIGN.md             # 各插件共用的视觉规则与 kill-ai-slop 复查记录
-│  └─ VERIFICATION.md       # DSH 0.4.0-alpha.1 当前验证与历史实测记录
+│  ├─ VERIFICATION.md       # DSH 0.4.0-alpha.1 当前验证与历史实测记录
+│  ├─ research/             # 前沿 agent 记忆设计调研
+│  └─ archive/              # 旧版设计稿归档
 ├─ scripts/
 │  ├─ generate-index.mjs    # 重新生成 index.json
 │  ├─ verify-repo.mjs       # 仓库静态校验
@@ -118,7 +122,7 @@ dsh-plugins/
 
 ## 开发
 
-想改代码或新增插件：见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)；界面规则（颜色、字号、圆角、动效与文案）见 [docs/DESIGN.md](docs/DESIGN.md)。提交前跑一遍：
+想改代码或新增插件：见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)；界面规则（颜色、字号、圆角、动效与文案）见 [docs/DESIGN.md](docs/DESIGN.md)。记忆系统的前沿调研、v2 设计与待实施路线见 [docs/research/agent-memory-design.md](docs/research/agent-memory-design.md)、[dsh-selective-memory/DESIGN.md](dsh-selective-memory/DESIGN.md) 和 [ROADMAP.md](dsh-selective-memory/ROADMAP.md)（均为提案）。提交前跑一遍：
 
 ```powershell
 node scripts/verify-repo.mjs

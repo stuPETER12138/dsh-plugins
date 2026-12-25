@@ -71,8 +71,9 @@ test('CL-02 客户端工厂注册侧栏入口、主面板与确认层，中英�
     useSyncExternalStore() {},
   }
   const plugin = definition.factory((name) => {
-    assert.equal(name, 'react')
-    return react
+    if (name === 'react') return react
+    if (name === 'react-dom') return { createPortal(content) { return content } }
+    throw new Error('unexpected module: ' + name)
   })
   assert.deepEqual(Array.from(plugin.inject), ['slots', 'locale'])
 
@@ -128,7 +129,7 @@ test('CL-02 客户端工厂注册侧栏入口、主面板与确认层，中英�
     assert.ok(key in dictionaries.dicts.en, 'missing en translation: ' + key)
   }
 
-  assert.deepEqual(slotInjections.sort(), ['main', 'shell.overlay', 'sidebar.panellist'])
+  assert.deepEqual(slotInjections.sort(), ['conversation.input.dock', 'conversation.input.left', 'main', 'shell.overlay', 'sidebar.panellist'])
   const bySlot = new Map(registrations.map((entry) => [entry.descriptor.name, entry]))
   assert.equal(bySlot.get('sidebar.panellist').descriptor.id, 'selective-memory')
   assert.equal(bySlot.get('sidebar.panellist').descriptor.order, 30)
@@ -145,6 +146,17 @@ test('CL-02 客户端工厂注册侧栏入口、主面板与确认层，中英�
   assert.equal(bySlot.get('shell.overlay').descriptor.locale, 'selectiveMemory')
   assert.equal(typeof bySlot.get('shell.overlay').component, 'function')
 
+  const composerPill = registrations.find((entry) => entry.descriptor.name === 'conversation.input.left')
+  assert.ok(composerPill, 'composer input-left control should be registered')
+  assert.equal(composerPill.descriptor.id, 'selective-memory.composer')
+  assert.equal(composerPill.descriptor.locale, 'selectiveMemory')
+  assert.equal(typeof composerPill.component, 'function')
+  const composerDock = registrations.find((entry) => entry.descriptor.name === 'conversation.input.dock')
+  assert.ok(composerDock, 'composer selected-memory dock should be registered')
+  assert.equal(composerDock.descriptor.id, 'selective-memory.selection')
+  assert.equal(composerDock.descriptor.locale, 'selectiveMemory')
+  assert.equal(typeof composerDock.component, 'function')
+
   const styleEntry = effects.find((entry) => String(entry.label).includes('styles'))
   assert.ok(styleEntry, 'apply should register a stylesheet effect')
   assert.equal(styleNodes.length, 1)
@@ -157,9 +169,9 @@ test('CL-02 客户端工厂注册侧栏入口、主面板与确认层，中英�
   assert.equal(styleNodes[0].connected, false, 'style cleanup should remove the injected element')
 })
 
-test('CL-03 客户端不直接载入 Harness 客户端包，只用模块表里的 react', () => {
+test('CL-03 客户端不直接载入 Harness 客户端包，只用模块表里的 react 与 react-dom', () => {
   const requires = [...CLIENT_SOURCE.matchAll(/\brequire\('([^']+)'\)/g)].map((match) => match[1])
-  assert.deepEqual([...new Set(requires)], ['react'])
+  assert.deepEqual([...new Set(requires)], ['react', 'react-dom'])
   assert.doesNotMatch(CLIENT_SOURCE, /from ['"]@deepseek-ai\//)
   assert.doesNotMatch(CLIENT_SOURCE, /import\s*\(/)
   assert.doesNotMatch(CLIENT_SOURCE, /window\.__DSH_BOOT__/)

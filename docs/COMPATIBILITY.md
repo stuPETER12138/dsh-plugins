@@ -14,7 +14,7 @@
 | --- | --- | --- | --- | --- |
 | `dsh-completion-notify` | 2.1.0 | Host + 浏览器 | `^0.4.0-alpha.1` | 46 项自动测试全绿（核心 29 + Host 接线 17）；隔离 profile 安装 / 组合 / Host 启动 / 客户端 bundle 通过；`/completion-notify` GET 实测 200 |
 | `dsh-sticky-wall` | 3.1.0 | 纯浏览器 | `^0.4.0-alpha.1` | 隔离 profile 安装 / 组合 / Host 启动 / 客户端 bundle 通过；实时 `cordis_inspect` 确认侧栏、主面板、对话框与提示条注册仍有效 |
-| `dsh-selective-memory` | 0.3.0 | Host + 浏览器 | `^0.4.0-alpha.1` | 60 项自动测试全绿（Host 51 + 接线 6 + 客户端 3）；隔离 profile 安装 / 组合 / Host 启动 / 客户端 bundle 通过；管理面板与状态 API 实测 200，自动创建 `memory.db` |
+| `dsh-selective-memory` | 0.3.0 | Host + 浏览器 | `^0.4.0-alpha.1` | 104 项自动测试全绿（Host 90 + 接线 11 + 客户端 3）；隔离 profile 安装 / 组合 / Host 启动 / 客户端 bundle 通过；管理面板、状态 API 与会话选择 API 实测 200，自动创建 `memory.db`；输入区「记忆」按钮与手动注入经 React/jsdom 和真实 DSH 临时环境验证 |
 
 更详细的步骤和原始结果见 [VERIFICATION.md](VERIFICATION.md) 的「当前适配：DSH Desktop 0.4.0-alpha.1」一节。
 

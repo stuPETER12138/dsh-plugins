@@ -17,6 +17,7 @@ window.__ModuleLoader__.load({
   id: '@local/dsh-selective-memory',
   factory: (require) => {
     const React = require('react')
+    const { createPortal } = require('react-dom')
     const h = React.createElement
     const { useEffect, useMemo, useRef, useState, useSyncExternalStore } = React
 
@@ -38,7 +39,7 @@ window.__ModuleLoader__.load({
       zh: {
         panel: '记忆',
         title: '选择性记忆',
-        subtitle: '默认不记、默认不带。会话级开关用 /memory；这里管理被记住的内容。',
+        subtitle: '默认不记、默认不带。会话级开关在输入区的「记忆」按钮里；这里管理被记住的内容。',
         refresh: '刷新',
         refreshing: '刷新中…',
         tabReview: '待审核',
@@ -141,19 +142,44 @@ window.__ModuleLoader__.load({
         consolidate: '立即巩固',
         consolidating: '正在巩固…',
         consolidated: '巩固完成：新增流程 {procedures} 条，新增反思 {reflections} 条；过期候选 {expired} 条，停用 {retired} 条，归档 {archived} 条。',
-        lastConsolidation: '上次手动巩固：{time}；新增流程 {procedures} 条，新增反思 {reflections} 条，过期候选 {expired} 条，停用 {retired} 条，归档 {archived} 条。',
+        lastConsolidation: '上次巩固：{time}；新增流程 {procedures} 条，新增反思 {reflections} 条，过期候选 {expired} 条，停用 {retired} 条，归档 {archived} 条。',
+        windowsTitle: '抽取窗口',
+        windowsHint: '多轮内容在空闲、压缩或会话结束等边界才合并抽取。最近 {total} 个窗口：收集中 {open}，待抽取 {ready}，失败 {failed}。',
+        windowsEmpty: '还没有抽取窗口。',
+        colWindow: '窗口',
+        colWindowStatus: '状态',
+        colTurns: '轮数',
+        colAttempts: '尝试',
+        colWindowError: '最后错误',
+        colActions: '操作',
+        windowStatusOpen: '收集中',
+        windowStatusReady: '待抽取',
+        windowStatusProcessing: '抽取中',
+        windowStatusDone: '已完成',
+        windowStatusFailed: '失败',
+        retryWindow: '重试',
+        discardWindow: '丢弃',
+        windowRetried: '已安排重试抽取窗口。',
+        windowDiscarded: '已丢弃抽取窗口。',
+        discardWindowTitle: '丢弃抽取窗口？',
+        discardWindowBody: '将丢弃该窗口保存的对话快照；已经写入的记忆不受影响。',
+        discardWindowConfirm: '丢弃',
         policiesTitle: '最近会话策略',
         policiesHint: '只显示最近 30 个会话；每个会话的读写开关与附加空间互相独立。',
         policiesEmpty: '还没有会话策略记录。',
         colSession: '会话',
         colReadMode: '读取',
         colWriteMode: '写入',
+        colQuota: '配额',
         colSpaces: '空间',
         colUpdatedAt: '更新时间',
         colTime: '时间',
         colMemoryCount: '记忆条数',
         colTokens: 'Tokens',
         colLatency: '耗时',
+        colInjectionForm: '方式',
+        injectionFormAuto: '自动',
+        injectionFormManual: '手动',
         colAction: '动作',
         colMemory: '记忆',
         colActor: '执行者',
@@ -176,6 +202,12 @@ window.__ModuleLoader__.load({
         eventArchive: '归档',
         eventRetire: '停用',
         eventExportSkill: '导出 Skill',
+        eventRestore: '恢复',
+        eventReopen: '退回候选',
+        eventDemote: '降级',
+        eventExtractFailed: '抽取失败',
+        eventWindowDiscarded: '丢弃窗口',
+        eventRecallTimeout: '召回超时',
         actorUser: '用户',
         actorSystem: '系统',
         actorModel: '模型',
@@ -184,6 +216,43 @@ window.__ModuleLoader__.load({
         modeOnDemand: '按需',
         modeAuto: '自动',
         modeCandidates: '先入候选',
+        composerPill: '记忆',
+        composerPillSelected: '记忆 · {count}',
+        composerTitle: '选择记忆',
+        composerTabTurn: '本轮',
+        composerTabSession: '会话',
+        composerSearch: '搜索可带入的记忆',
+        composerSearchLabel: '搜索可带入的记忆',
+        composerLoading: '正在读取记忆…',
+        composerLoadFailed: '无法读取当前会话的记忆设置。',
+        composerReadOff: '当前读取关闭。到「会话」勾选空间并选择读取方式后，才可选择本轮记忆。',
+        composerGoSession: '去会话设置',
+        composerSelectedSummary: '本轮已选 {count} / {max}',
+        composerSelectedHint: '只用于下一条发送的消息；成功注入后清除。按需模式下也可以这样手动带入。',
+        composerClear: '清空',
+        composerClearAll: '清空本轮选择',
+        composerRemove: '移除 {title}',
+        composerSelectedGroup: '本轮选择的记忆',
+        composerNoMemories: '当前没有可带入的记忆',
+        composerNoMatches: '没有匹配的可带入记忆',
+        composerNoMatchesHint: '换个关键词，或确认空间和读取方式。',
+        composerSessionSaved: '设置立即保存，只影响当前会话。',
+        composerReadSpaces: '读取空间',
+        composerReadSpacesHint: '只有勾选的空间可被读取；不会自动带入其他空间。',
+        composerReadMode: '读取方式',
+        composerReadHint: '按需不自动带入，可搜索并手动选择；自动还会召回相关记忆。',
+        composerWriteMode: '自动收集',
+        composerCollectCandidates: '只收待审核',
+        composerWriteHint: '只控制自动抽取。明确说“记住…”或使用 /remember 仍可写入，不受这个开关限制。',
+        composerWriteAutoNote: '当前写入方式为“自动”（由命令设置）；可用下方按钮改为关闭或只收待审核。',
+        composerWriteSpace: '写入空间',
+        composerWriteSpaceNone: '未选择',
+        composerWriteSpaceRequired: '先选择写入空间，才可开启自动收集。',
+        composerNoSpaces: '还没有记忆空间。请在左侧「记忆」页新建。',
+        composerEmptyFirst: '先选择要读取的空间，再开始自动召回或手动选择。',
+        composerEphemeral: '当前会话是临时会话，不读取也不写入记忆。',
+        composerSelectionLimit: '本轮最多选择 {count} 条记忆。',
+        composerSpaceRequired: '先至少勾选一个读取空间。',
         errorAuth: '登录状态已失效，请重新加载 DSH 页面。',
         errorForbidden: '当前页面无权访问本机记忆库。',
         errorNetwork: '无法连接本机记忆服务。',
@@ -195,7 +264,7 @@ window.__ModuleLoader__.load({
       en: {
         panel: 'Memory',
         title: 'Selective memory',
-        subtitle: 'Off by default. Use /memory for per-session switches; manage what has been kept here.',
+        subtitle: 'Off by default. Use the Memory button in the composer for this session; manage what has been kept here.',
         refresh: 'Refresh',
         refreshing: 'Refreshing…',
         tabReview: 'Review',
@@ -298,19 +367,44 @@ window.__ModuleLoader__.load({
         consolidate: 'Consolidate now',
         consolidating: 'Consolidating…',
         consolidated: 'Consolidation finished: {procedures} new procedures and {reflections} new reflections; {expired} expired candidates, {retired} retired, and {archived} archived.',
-        lastConsolidation: 'Last manual consolidation: {time}; {procedures} new procedures, {reflections} new reflections, {expired} expired candidates, {retired} retired, archived {archived}.',
+        lastConsolidation: 'Last consolidation: {time}; {procedures} new procedures, {reflections} new reflections, {expired} expired candidates, {retired} retired, archived {archived}.',
+        windowsTitle: 'Extraction windows',
+        windowsHint: 'Multi-turn content is extracted together only at idle, compaction, or session-end boundaries. Recent {total} windows: {open} collecting, {ready} ready, {failed} failed.',
+        windowsEmpty: 'No extraction windows yet.',
+        colWindow: 'Window',
+        colWindowStatus: 'Status',
+        colTurns: 'Turns',
+        colAttempts: 'Attempts',
+        colWindowError: 'Last error',
+        colActions: 'Actions',
+        windowStatusOpen: 'Collecting',
+        windowStatusReady: 'Ready',
+        windowStatusProcessing: 'Extracting',
+        windowStatusDone: 'Done',
+        windowStatusFailed: 'Failed',
+        retryWindow: 'Retry',
+        discardWindow: 'Discard',
+        windowRetried: 'Retry scheduled for the extraction window.',
+        windowDiscarded: 'The extraction window was discarded.',
+        discardWindowTitle: 'Discard extraction window?',
+        discardWindowBody: 'The saved conversation snapshot for this window will be discarded; memories already written are not affected.',
+        discardWindowConfirm: 'Discard',
         policiesTitle: 'Recent session policies',
         policiesHint: 'Shows the 30 most recent sessions; each session has its own read and write switches and attached spaces.',
         policiesEmpty: 'No session policies yet.',
         colSession: 'Session',
         colReadMode: 'Read',
         colWriteMode: 'Write',
+        colQuota: 'Quota',
         colSpaces: 'Spaces',
         colUpdatedAt: 'Updated',
         colTime: 'Time',
         colMemoryCount: 'Memories',
         colTokens: 'Tokens',
         colLatency: 'Latency',
+        colInjectionForm: 'Mode',
+        injectionFormAuto: 'Auto',
+        injectionFormManual: 'Manual',
         colAction: 'Action',
         colMemory: 'Memory',
         colActor: 'Actor',
@@ -333,6 +427,12 @@ window.__ModuleLoader__.load({
         eventArchive: 'Archive',
         eventRetire: 'Retire',
         eventExportSkill: 'Export skill',
+        eventRestore: 'Restore',
+        eventReopen: 'Return to candidates',
+        eventDemote: 'Demote',
+        eventExtractFailed: 'Extraction failed',
+        eventWindowDiscarded: 'Discard window',
+        eventRecallTimeout: 'Recall timed out',
         actorUser: 'User',
         actorSystem: 'System',
         actorModel: 'Model',
@@ -341,6 +441,43 @@ window.__ModuleLoader__.load({
         modeOnDemand: 'On demand',
         modeAuto: 'Auto',
         modeCandidates: 'Candidates first',
+        composerPill: 'Memory',
+        composerPillSelected: 'Memory · {count}',
+        composerTitle: 'Choose memory',
+        composerTabTurn: 'This message',
+        composerTabSession: 'Session',
+        composerSearch: 'Search memories to include',
+        composerSearchLabel: 'Search memories to include',
+        composerLoading: 'Loading memories…',
+        composerLoadFailed: 'Could not load memory settings for this session.',
+        composerReadOff: 'Reading is off. In Session, choose spaces and a reading mode before selecting memories for this message.',
+        composerGoSession: 'Open session settings',
+        composerSelectedSummary: 'Selected {count} / {max}',
+        composerSelectedHint: 'Applies only to the next message and clears after it is injected.',
+        composerClear: 'Clear',
+        composerClearAll: 'Clear this message’s selection',
+        composerRemove: 'Remove {title}',
+        composerSelectedGroup: 'Memories selected for this message',
+        composerNoMemories: 'No memories are currently available to include',
+        composerNoMatches: 'No matching memories',
+        composerNoMatchesHint: 'Try another search, or check the spaces and reading mode.',
+        composerSessionSaved: 'Changes are saved immediately and apply only to this session.',
+        composerReadSpaces: 'Readable spaces',
+        composerReadSpacesHint: 'Only checked spaces can be read. Other spaces stay out of this session.',
+        composerReadMode: 'Reading mode',
+        composerReadHint: 'On demand does not inject automatically; search and manual picks still work. Auto also recalls relevant memories.',
+        composerWriteMode: 'Automatic capture',
+        composerCollectCandidates: 'Collect for review',
+        composerWriteHint: 'Controls automatic extraction only. A clear “remember…” request or /remember can still write when a write space is set.',
+        composerWriteAutoNote: 'Write mode is currently Auto (set by command). Use the buttons below to switch to Off or Collect for review.',
+        composerWriteSpace: 'Write space',
+        composerWriteSpaceNone: 'Not selected',
+        composerWriteSpaceRequired: 'Choose a write space before enabling automatic capture.',
+        composerNoSpaces: 'There are no memory spaces yet. Create one in the Memory page on the left.',
+        composerEmptyFirst: 'Choose a readable space first, then use automatic recall or select memories.',
+        composerEphemeral: 'This is a temporary session: memory is neither read nor written.',
+        composerSelectionLimit: 'You can select at most {count} memories for one message.',
+        composerSpaceRequired: 'Choose at least one readable space first.',
         errorAuth: 'The login session expired. Reload the DSH page.',
         errorForbidden: 'This page cannot access the local memory store.',
         errorNetwork: 'Could not reach the local memory service.',
@@ -490,6 +627,10 @@ window.__ModuleLoader__.load({
       return String(mode ?? '')
     }
 
+    function injectionFormLabel(t, form) {
+      return form === 'manual' ? t('injectionFormManual') : t('injectionFormAuto')
+    }
+
     function eventActionLabel(t, action) {
       if (action === 'create') return t('eventCreate')
       if (action === 'update') return t('eventUpdate')
@@ -501,7 +642,22 @@ window.__ModuleLoader__.load({
       if (action === 'archive') return t('eventArchive')
       if (action === 'retire') return t('eventRetire')
       if (action === 'export-skill') return t('eventExportSkill')
+      if (action === 'restore') return t('eventRestore')
+      if (action === 'reopen') return t('eventReopen')
+      if (action === 'demote') return t('eventDemote')
+      if (action === 'extract-failed') return t('eventExtractFailed')
+      if (action === 'window-discarded') return t('eventWindowDiscarded')
+      if (action === 'recall-timeout') return t('eventRecallTimeout')
       return String(action ?? '')
+    }
+
+    function windowStatusText(t, status) {
+      if (status === 'open') return t('windowStatusOpen')
+      if (status === 'ready') return t('windowStatusReady')
+      if (status === 'processing') return t('windowStatusProcessing')
+      if (status === 'done') return t('windowStatusDone')
+      if (status === 'failed') return t('windowStatusFailed')
+      return String(status ?? '')
     }
 
     function actorLabel(t, actor) {
@@ -595,6 +751,57 @@ window.__ModuleLoader__.load({
         headers: { accept: 'application/json', 'content-type': 'application/json' },
         body: JSON.stringify(payload),
       })
+    }
+
+    const COMPOSER_STATE_URL = '/selective-memory/api/session'
+    const composerSignals = new Map()
+
+    function composerSignal(sessionId) {
+      const key = String(sessionId ?? '')
+      let signal = composerSignals.get(key)
+      if (signal === undefined) {
+        signal = createSignal(0)
+        composerSignals.set(key, signal)
+      }
+      return signal
+    }
+
+    function notifyComposerChange(sessionId) {
+      const signal = composerSignal(sessionId)
+      signal.set(signal.get() + 1)
+    }
+
+    function fetchComposerState(sessionId, query = '') {
+      const url = COMPOSER_STATE_URL + '?sessionId=' + encodeURIComponent(String(sessionId ?? '')) + '&q=' + encodeURIComponent(String(query ?? ''))
+      return panelRequest(url, {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { accept: 'application/json' },
+      })
+    }
+
+    function useComposerData(sessionId, query = '') {
+      const signal = useMemo(() => composerSignal(sessionId), [sessionId])
+      const revision = useSyncExternalStore(signal.subscribe, signal.get)
+      const [data, setData] = useState(null)
+      const [loading, setLoading] = useState(true)
+      const [error, setError] = useState(null)
+      useEffect(() => {
+        let cancelled = false
+        setLoading(true)
+        fetchComposerState(sessionId, query).then((next) => {
+          if (cancelled) return
+          if (next && next.ok) { setData(next); setError(null) }
+          else { setError({ message: String(next?.error ?? ''), code: next?.code }) }
+        }).catch((cause) => {
+          if (!cancelled) setError(cause)
+        }).finally(() => {
+          if (!cancelled) setLoading(false)
+        })
+        return () => { cancelled = true }
+      }, [sessionId, query, revision])
+      return { data, loading, error }
     }
 
     function readLastConsolidation() {
@@ -1194,6 +1401,9 @@ window.__ModuleLoader__.load({
       const policies = data?.policies ?? EMPTY_LIST
       const injections = data?.injections ?? EMPTY_LIST
       const events = data?.events ?? EMPTY_LIST
+      const windows = data?.extractionWindows ?? EMPTY_LIST
+      const windowSummary = data?.extractionWindowSummary ?? EMPTY_MAP
+      const consolidationRuns = data?.consolidationRuns ?? EMPTY_LIST
       const summary = data?.summary ?? EMPTY_MAP
       const counts = data?.counts ?? EMPTY_MAP
       const bySpace = counts.bySpace ?? EMPTY_MAP
@@ -1486,6 +1696,7 @@ window.__ModuleLoader__.load({
           h('td', null, h('code', { className: 'sm-code sm-code-wrap' }, policy.sessionId)),
           h('td', null, readModeLabel(t, policy.readMode), h('div', { className: 'sm-subline' }, h('code', { className: 'sm-code' }, String(policy.readMode ?? '')))),
           h('td', null, writeModeLabel(t, policy.writeMode), h('div', { className: 'sm-subline' }, h('code', { className: 'sm-code' }, String(policy.writeMode ?? '')))),
+          h('td', null, String(Number(policy.writesUsed ?? 0)) + ' / ' + String(policy.maxWritesPerSession ?? '—')),
           h(
             'td',
             null,
@@ -1502,6 +1713,7 @@ window.__ModuleLoader__.load({
             { key: log.id },
             h('td', null, h('time', { title: fullDate(log.createdAt, locale) }, formatDate(log.createdAt, locale, true))),
             h('td', null, h('code', { className: 'sm-code sm-code-wrap' }, log.sessionId)),
+            h('td', null, h('span', { className: 'sm-tag' }, injectionFormLabel(t, log.form ?? 'auto'))),
             h('td', null, String(ids.length), ids.length > 0 ? h('div', { className: 'sm-subline sm-id-list' }, ids.join(', ')) : null),
             h('td', null, String(Number(log.tokens) || 0)),
             h('td', null, log.latencyMs === null || log.latencyMs === undefined ? '—' : String(log.latencyMs) + ' ms'),
@@ -1518,6 +1730,41 @@ window.__ModuleLoader__.load({
           h('td', null, h('code', { className: 'sm-code sm-detail-code' }, detailText(event.detail))),
         ))
 
+        const askDiscardWindow = (win) => {
+          confirm.open({
+            title: t('discardWindowTitle'),
+            body: t('discardWindowBody'),
+            confirmLabel: t('discardWindowConfirm'),
+            danger: true,
+            run: () => perform({ action: 'discard-window', id: win.id }, t('windowDiscarded')),
+          })
+        }
+
+        const windowRows = windows.map((win) => {
+          const retryable = win.status === 'open' || win.status === 'ready' || win.status === 'failed'
+          const tone = win.status === 'done' ? 'good' : win.status === 'failed' ? 'bad' : (win.status === 'ready' || win.status === 'processing') ? 'warn' : 'muted'
+          const actions = []
+          if (retryable) {
+            actions.push(h('button', { type: 'button', key: 'retry', className: 'sm-btn sm-btn-sm', disabled: busyKey === 'retry-window:' + String(win.id), onClick: () => { void perform({ action: 'retry-window', id: win.id }, t('windowRetried')) } }, t('retryWindow')))
+            actions.push(h('button', { type: 'button', key: 'discard', className: 'sm-btn sm-btn-sm sm-btn-danger', disabled: busyKey === 'discard-window:' + String(win.id), onClick: () => { askDiscardWindow(win) } }, t('discardWindow')))
+          }
+          return h(
+            'tr',
+            { key: win.id },
+            h('td', null, h('code', { className: 'sm-code sm-code-wrap' }, shortId(win.sessionId, 12) + ' · #' + String(win.windowNo))),
+            h('td', null, h('span', { className: 'sm-status is-' + tone }, windowStatusText(t, win.status))),
+            h('td', null, String(win.turnsCount ?? 0)),
+            h('td', null, String(win.attempts ?? 0)),
+            h('td', null, h('time', { title: fullDate(win.updatedAt, locale) }, formatDate(win.updatedAt, locale, true))),
+            h('td', null, win.lastError ? h('code', { className: 'sm-code sm-detail-code' }, win.lastError) : '—'),
+            h('td', null, actions.length ? actions : '—'),
+          )
+        })
+
+        const latestRun = consolidationRuns.length > 0 ? consolidationRuns[0] : null
+        const shownConsolidation = latestRun && (!lastConsolidation || Number(latestRun.at) >= Number(lastConsolidation.at))
+          ? { at: latestRun.at, summary: latestRun }
+          : lastConsolidation
         const maintenance = h(
           'div',
           { className: 'sm-maintenance' },
@@ -1526,14 +1773,14 @@ window.__ModuleLoader__.load({
             { className: 'sm-maintenance-copy' },
             h('h2', { className: 'sm-section-title' }, t('maintenanceTitle')),
             h('p', { className: 'sm-section-hint' }, t('maintenanceBody')),
-            lastConsolidation !== null
+            shownConsolidation !== null
               ? h('p', { className: 'sm-maintenance-last' }, t('lastConsolidation', {
-                time: formatDate(lastConsolidation.at, locale, true),
-                procedures: lastConsolidation.summary.proceduresCreated,
-                reflections: lastConsolidation.summary.reflectionsCreated,
-                expired: lastConsolidation.summary.expired,
-                retired: lastConsolidation.summary.retired,
-                archived: lastConsolidation.summary.archived,
+                time: formatDate(shownConsolidation.at, locale, true),
+                procedures: shownConsolidation.summary.proceduresCreated,
+                reflections: shownConsolidation.summary.reflectionsCreated,
+                expired: shownConsolidation.summary.expired,
+                retired: shownConsolidation.summary.retired,
+                archived: shownConsolidation.summary.archived,
               }))
               : null,
           ),
@@ -1547,11 +1794,28 @@ window.__ModuleLoader__.load({
           h(
             'section',
             { className: 'sm-section' },
+            h('div', { className: 'sm-section-head' }, h('div', { className: 'sm-section-heading' }, h('h2', { className: 'sm-section-title' }, t('windowsTitle')), h('p', { className: 'sm-section-hint' }, t('windowsHint', {
+              total: Number(windowSummary.total ?? 0), open: Number(windowSummary.open ?? 0), ready: Number(windowSummary.ready ?? 0), failed: Number(windowSummary.failed ?? 0),
+            })))),
+            renderTable(t('windowsTitle'), [
+              { key: 'window', label: t('colWindow') },
+              { key: 'status', label: t('colWindowStatus') },
+              { key: 'turns', label: t('colTurns') },
+              { key: 'attempts', label: t('colAttempts') },
+              { key: 'updated', label: t('colUpdatedAt') },
+              { key: 'error', label: t('colWindowError') },
+              { key: 'actions', label: t('colActions') },
+            ], windowRows, t('windowsEmpty')),
+          ),
+          h(
+            'section',
+            { className: 'sm-section' },
             h('div', { className: 'sm-section-head' }, h('div', { className: 'sm-section-heading' }, h('h2', { className: 'sm-section-title' }, t('policiesTitle')), h('p', { className: 'sm-section-hint' }, t('policiesHint')))),
             renderTable(t('policiesTitle'), [
               { key: 'session', label: t('colSession') },
               { key: 'read', label: t('colReadMode') },
               { key: 'write', label: t('colWriteMode') },
+              { key: 'quota', label: t('colQuota') },
               { key: 'spaces', label: t('colSpaces') },
               { key: 'updated', label: t('colUpdatedAt') },
             ], policyRows, t('policiesEmpty')),
@@ -1563,6 +1827,7 @@ window.__ModuleLoader__.load({
             renderTable(t('injectionsTitle'), [
               { key: 'time', label: t('colTime') },
               { key: 'session', label: t('colSession') },
+              { key: 'form', label: t('colInjectionForm') },
               { key: 'count', label: t('colMemoryCount') },
               { key: 'tokens', label: t('colTokens') },
               { key: 'latency', label: t('colLatency') },
@@ -1673,6 +1938,346 @@ window.__ModuleLoader__.load({
     }
 
     // ── styles ────────────────────────────────────────────────────────────
+
+    // ── composer memory picker ─────────────────────────────────────────────
+
+    function MemoryChip({ t, memory, disabled, onRemove }) {
+      const title = memoryTitle(memory, t)
+      const label = truncate(title, 28)
+      return h(
+        'span',
+        { className: 'sm-mem-chip' },
+        h('span', { className: 'sm-mem-chip-text', title }, label),
+        h('button', {
+          type: 'button',
+          className: 'sm-chip-x',
+          disabled,
+          'aria-label': t('composerRemove', { title }),
+          title: t('composerRemove', { title }),
+          onClick: onRemove,
+        }, h(Glyph, { name: 'close', size: 10 })),
+      )
+    }
+
+    function MemoryComposerPill({ sessionId, t }) {
+      const [open, setOpen] = useState(false)
+      const [tab, setTab] = useState('turn')
+      const [query, setQuery] = useState('')
+      const [searchQuery, setSearchQuery] = useState('')
+      const [busy, setBusy] = useState(null)
+      const [notice, setNotice] = useState(null)
+      const [popStyle, setPopStyle] = useState(null)
+      const buttonRef = useRef(null)
+      const popoverRef = useRef(null)
+      const searchRef = useRef(null)
+      const { data, loading, error } = useComposerData(sessionId, searchQuery)
+
+      useEffect(() => {
+        setOpen(false)
+        setQuery('')
+        setSearchQuery('')
+        setNotice(null)
+      }, [sessionId])
+
+      useEffect(() => {
+        const timer = window.setTimeout(() => setSearchQuery(query.trim()), 180)
+        return () => window.clearTimeout(timer)
+      }, [query])
+
+      useEffect(() => {
+        if (!open) return undefined
+        function place() {
+          const rect = buttonRef.current?.getBoundingClientRect()
+          if (!rect) return
+          const width = Math.min(380, Math.max(240, window.innerWidth - 16))
+          const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))
+          setPopStyle({ left, width, bottom: Math.max(8, window.innerHeight - rect.top + 8), maxHeight: Math.max(180, Math.min(window.innerHeight - 16, rect.top - 12)) })
+        }
+        function outside(event) {
+          if (buttonRef.current?.contains(event.target) || popoverRef.current?.contains(event.target)) return
+          setOpen(false)
+        }
+        function keydown(event) {
+          if (event.key !== 'Escape') return
+          setOpen(false)
+          if (buttonRef.current) buttonRef.current.focus()
+        }
+        place()
+        window.addEventListener('resize', place)
+        window.addEventListener('scroll', place, true)
+        document.addEventListener('pointerdown', outside, true)
+        document.addEventListener('keydown', keydown)
+        return () => {
+          window.removeEventListener('resize', place)
+          window.removeEventListener('scroll', place, true)
+          document.removeEventListener('pointerdown', outside, true)
+          document.removeEventListener('keydown', keydown)
+        }
+      }, [open])
+
+      useEffect(() => {
+        if (!open || tab !== 'turn') return undefined
+        const timer = window.setTimeout(() => { if (searchRef.current) searchRef.current.focus() }, 0)
+        return () => window.clearTimeout(timer)
+      }, [open, tab])
+
+      const policy = data?.policy
+      const spaces = data?.spaces ?? EMPTY_LIST
+      const memories = data?.memories ?? EMPTY_LIST
+      const selected = data?.selection?.memories ?? EMPTY_LIST
+      const selectedIds = data?.selection?.memoryIds ?? EMPTY_LIST
+      const limit = Number(data?.limits?.manualTopK ?? 5)
+      const controlsDisabled = busy !== null
+
+      async function act(payload) {
+        setBusy(String(payload.action))
+        setNotice(null)
+        try {
+          const result = await postPanelAction(payload)
+          if (!result?.ok) {
+            setNotice({ kind: 'error', text: actionErrorText(t, result) })
+            return result
+          }
+          notifyComposerChange(sessionId)
+          return result
+        } catch (cause) {
+          setNotice({ kind: 'error', text: errorText(t, cause) })
+          return { ok: false }
+        } finally {
+          setBusy(null)
+        }
+      }
+
+      function toggleMemory(memoryId) {
+        if (controlsDisabled) return
+        const checked = selectedIds.includes(memoryId)
+        if (!checked && selectedIds.length >= limit) {
+          setNotice({ kind: 'error', text: t('composerSelectionLimit', { count: limit }) })
+          return
+        }
+        const next = checked ? selectedIds.filter((id) => id !== memoryId) : [...selectedIds, memoryId]
+        void act({ action: 'set-session-selection', sessionId, memoryIds: next })
+      }
+
+      function savePolicy(patch) {
+        if (controlsDisabled) return
+        void act({ action: 'set-session-policy', sessionId, policy: patch })
+      }
+
+      function toggleReadSpace(spaceId, checked) {
+        const current = policy?.readSpaces ?? []
+        const next = checked ? [...new Set([...current, spaceId])] : current.filter((id) => id !== spaceId)
+        const patch = { readSpaces: next }
+        if (next.length === 0) patch.readMode = 'off'
+        else if ((policy?.readMode ?? 'off') === 'off') patch.readMode = 'on-demand'
+        savePolicy(patch)
+      }
+
+      function chooseReadMode(mode) {
+        if (mode !== 'off' && (policy?.readSpaces?.length ?? 0) === 0) {
+          setNotice({ kind: 'error', text: t('composerSpaceRequired') })
+          return
+        }
+        savePolicy({ readMode: mode })
+      }
+
+      function chooseWriteMode(mode) {
+        if (mode === 'candidates' && !policy?.writeSpace) {
+          setNotice({ kind: 'error', text: t('composerWriteSpaceRequired') })
+          return
+        }
+        savePolicy({ writeMode: mode })
+      }
+
+      function chooseWriteSpace(value) {
+        savePolicy(value === '' ? { writeSpace: null, writeMode: 'off' } : { writeSpace: value })
+      }
+
+      function renderTurn() {
+        if (!policy) return null
+        if (policy.ephemeral) return h('p', { className: 'sm-mempop-note' }, t('composerEphemeral'))
+        if (policy.readMode === 'off' || (policy.readSpaces?.length ?? 0) === 0) {
+          return h('div', { className: 'sm-mempop-empty' },
+            h('p', { className: 'sm-mempop-note' }, t('composerReadOff')),
+            h('button', { type: 'button', className: 'sm-btn sm-btn-sm', onClick: () => setTab('session') }, t('composerGoSession')),
+          )
+        }
+        const noMatches = memories.length === 0
+        return h(
+          React.Fragment,
+          null,
+          selected.length > 0
+            ? h('div', { className: 'sm-mempop-section' },
+                h('div', { className: 'sm-mem-selected-head' },
+                  h('span', { className: 'sm-mempop-label' }, t('composerSelectedSummary', { count: selected.length, max: limit })),
+                  h('button', { type: 'button', className: 'sm-link-button', disabled: controlsDisabled, onClick: () => { void act({ action: 'set-session-selection', sessionId, memoryIds: [] }) } }, t('composerClear')),
+                ),
+                h('div', { className: 'sm-mem-chips', role: 'group', 'aria-label': t('composerSelectedGroup') },
+                  selected.map((memory) => h(MemoryChip, { key: memory.id, t, memory, disabled: controlsDisabled, onRemove: () => toggleMemory(memory.id) })),
+                ),
+                h('p', { className: 'sm-mempop-hint' }, t('composerSelectedHint')),
+              )
+            : null,
+          h('div', { className: 'sm-mempop-section' },
+            h('div', { className: 'sm-search sm-mempop-search' },
+              h(Glyph, { name: 'search', size: 14 }),
+              h('input', {
+                ref: searchRef,
+                type: 'search',
+                value: query,
+                placeholder: t('composerSearch'),
+                'aria-label': t('composerSearchLabel'),
+                onChange: (event) => setQuery(event.target.value),
+              }),
+              query !== '' ? h('button', { type: 'button', className: 'sm-search-clear', 'aria-label': t('composerClear'), onClick: () => setQuery('') }, h(Glyph, { name: 'close', size: 11 })) : null,
+            ),
+            loading && memories.length === 0
+              ? h('p', { className: 'sm-mempop-note' }, t('composerLoading'))
+              : noMatches
+                ? h('div', { className: 'sm-mempop-empty' }, h('p', { className: 'sm-mempop-note' }, t(query.trim() === '' ? 'composerNoMemories' : 'composerNoMatches')), query.trim() === '' ? null : h('p', { className: 'sm-mempop-hint' }, t('composerNoMatchesHint')))
+                : h('div', { className: 'sm-mempop-list' }, memories.map((memory) => {
+                    const checked = selectedIds.includes(memory.id)
+                    return h('label', { key: memory.id, className: 'sm-mem-choice' },
+                      h('input', { type: 'checkbox', checked, disabled: controlsDisabled || (!checked && selectedIds.length >= limit), onChange: () => toggleMemory(memory.id) }),
+                      h('span', { className: 'sm-mem-choice-main' },
+                        h('span', { className: 'sm-mem-choice-title' }, memoryTitle(memory, t)),
+                        h('span', { className: 'sm-mem-choice-body' }, truncate(memory.body || '', 110)),
+                        h('span', { className: 'sm-mem-choice-meta' },
+                          h('span', { className: 'sm-tag' }, kindLabel(t, memory.kind)),
+                          h('span', { className: 'sm-space-tag' }, String(memory.spaceId ?? '')),
+                          memory.injectPolicy === 'pinned' ? h('span', { className: 'sm-mem-manual-tag' }, t('pinned')) : null,
+                        ),
+                      ),
+                    )
+                  })),
+          ),
+        )
+      }
+
+      function renderSession() {
+        if (!policy) return null
+        if (policy.ephemeral) return h('p', { className: 'sm-mempop-note' }, t('composerEphemeral'))
+        const readModes = ['off', 'on-demand', 'auto']
+        const writeModes = ['off', 'candidates']
+        return h(
+          React.Fragment,
+          null,
+          h('p', { className: 'sm-mempop-note' }, t('composerSessionSaved')),
+          h('div', { className: 'sm-mempop-section' },
+            h('div', { className: 'sm-mempop-label' }, t('composerReadSpaces')),
+            spaces.length === 0
+              ? h('p', { className: 'sm-mempop-note' }, t('composerNoSpaces'))
+              : h('div', { className: 'sm-mempop-list' }, spaces.map((space) => h('label', { key: space.id, className: 'sm-mem-choice' },
+                  h('input', { type: 'checkbox', checked: (policy.readSpaces ?? []).includes(space.id), disabled: controlsDisabled, onChange: (event) => toggleReadSpace(space.id, event.target.checked) }),
+                  h('span', { className: 'sm-mem-choice-main' },
+                    h('span', { className: 'sm-mem-choice-title' }, space.id),
+                    h('span', { className: 'sm-mem-choice-meta' },
+                      h('span', { className: 'sm-tag' }, spaceKindLabel(t, space.kind)),
+                      space.description ? h('span', { className: 'sm-mem-space-desc' }, space.description) : null,
+                    ),
+                  ),
+                ))),
+            h('p', { className: 'sm-mempop-hint' }, t('composerReadSpacesHint')),
+          ),
+          h('div', { className: 'sm-mempop-section' },
+            h('div', { className: 'sm-mempop-label' }, t('composerReadMode')),
+            h('div', { className: 'sm-seg', role: 'group', 'aria-label': t('composerReadMode') }, readModes.map((mode) => h('button', {
+              key: mode, type: 'button', className: 'sm-seg-btn' + (policy.readMode === mode ? ' is-active' : ''),
+              'aria-pressed': policy.readMode === mode, disabled: controlsDisabled, onClick: () => chooseReadMode(mode),
+            }, readModeLabel(t, mode)))),
+            h('p', { className: 'sm-mempop-hint' }, t('composerReadHint')),
+            (policy.readSpaces ?? []).length === 0 ? h('p', { className: 'sm-mempop-hint' }, t('composerEmptyFirst')) : null,
+          ),
+          h('div', { className: 'sm-mempop-section' },
+            h('div', { className: 'sm-mempop-label' }, t('composerWriteSpace')),
+            h('select', { className: 'sm-select sm-mempop-select', value: policy.writeSpace ?? '', disabled: controlsDisabled, 'aria-label': t('composerWriteSpace'), onChange: (event) => chooseWriteSpace(event.target.value) },
+              h('option', { value: '' }, t('composerWriteSpaceNone')),
+              spaces.map((space) => h('option', { key: space.id, value: space.id }, space.id)),
+            ),
+          ),
+          h('div', { className: 'sm-mempop-section' },
+            h('div', { className: 'sm-mempop-label' }, t('composerWriteMode')),
+            h('div', { className: 'sm-seg', role: 'group', 'aria-label': t('composerWriteMode') }, writeModes.map((mode) => h('button', {
+              key: mode, type: 'button', className: 'sm-seg-btn' + (policy.writeMode === mode ? ' is-active' : ''),
+              'aria-pressed': policy.writeMode === mode, disabled: controlsDisabled || (mode === 'candidates' && !policy.writeSpace),
+              onClick: () => chooseWriteMode(mode),
+            }, mode === 'candidates' ? t('composerCollectCandidates') : t('modeOff')))),
+            policy.writeMode === 'auto' ? h('p', { className: 'sm-mempop-hint' }, t('composerWriteAutoNote')) : null,
+            !policy.writeSpace ? h('p', { className: 'sm-mempop-hint' }, t('composerWriteSpaceRequired')) : null,
+            h('p', { className: 'sm-mempop-hint' }, t('composerWriteHint')),
+          ),
+        )
+      }
+
+      const pillLabel = selectedIds.length > 0 ? t('composerPillSelected', { count: selectedIds.length }) : t('composerPill')
+      const body = !data
+        ? loading ? h('p', { className: 'sm-mempop-note' }, h('span', { className: 'sm-spinner', 'aria-hidden': 'true' }), ' ', t('composerLoading')) : null
+        : tab === 'turn' ? renderTurn() : renderSession()
+      const popover = open ? createPortal(
+        h('div', { ref: popoverRef, className: 'sm-mempop', style: popStyle ?? undefined, role: 'dialog', 'aria-label': t('composerTitle') },
+          h('div', { className: 'sm-mempop-head' },
+            h('h2', { className: 'sm-mempop-title' }, h(MemoryIcon, { size: 14 }), t('composerTitle'), loading && data ? h('span', { className: 'sm-spinner', 'aria-hidden': 'true' }) : null),
+            h('button', { type: 'button', className: 'sm-icon-btn', 'aria-label': t('close'), title: t('close'), onClick: () => { setOpen(false); if (buttonRef.current) buttonRef.current.focus() } }, h(Glyph, { name: 'close', size: 12 })),
+          ),
+          h('div', { className: 'sm-mempop-tabs', role: 'tablist', 'aria-label': t('composerTitle') },
+            [{ id: 'turn', label: t('composerTabTurn') }, { id: 'session', label: t('composerTabSession') }].map((item) => h('button', {
+              key: item.id, type: 'button', role: 'tab', 'aria-selected': tab === item.id, className: 'sm-mempop-tab' + (tab === item.id ? ' is-active' : ''), onClick: () => setTab(item.id),
+            }, item.label)),
+          ),
+          h('div', { className: 'sm-mempop-body' }, body),
+          error ? h('div', { className: 'sm-mempop-notice is-error', role: 'alert' }, h('span', null, errorText(t, error)), h('button', { type: 'button', className: 'sm-link-button', onClick: () => notifyComposerChange(sessionId) }, t('retry'))) : null,
+          notice ? h('div', { className: 'sm-mempop-notice is-' + notice.kind, role: notice.kind === 'error' ? 'alert' : 'status' }, h('span', null, notice.text)) : null,
+        ),
+        document.body,
+      ) : null
+
+      return h(
+        React.Fragment,
+        null,
+        h('button', {
+          ref: buttonRef,
+          type: 'button',
+          className: 'sm-mempill',
+          'aria-expanded': open,
+          'aria-haspopup': 'dialog',
+          onClick: () => { setNotice(null); setOpen((value) => !value) },
+        }, h(MemoryIcon, { size: 14 }), h('span', null, pillLabel)),
+        popover,
+      )
+    }
+
+    function MemoryComposerDock({ sessionId, t }) {
+      const { data } = useComposerData(sessionId, '')
+      const [busy, setBusy] = useState(false)
+      const [problem, setProblem] = useState(null)
+      const selected = data?.selection?.memories ?? EMPTY_LIST
+      const selectedIds = data?.selection?.memoryIds ?? EMPTY_LIST
+
+      async function save(nextIds) {
+        if (busy) return
+        setBusy(true)
+        setProblem(null)
+        try {
+          const result = await postPanelAction({ action: 'set-session-selection', sessionId, memoryIds: nextIds })
+          if (!result?.ok) { setProblem(actionErrorText(t, result)); return }
+          notifyComposerChange(sessionId)
+        } catch (cause) {
+          setProblem(errorText(t, cause))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      if (selected.length === 0) return null
+      return h(
+        'div',
+        { className: 'sm-selrow', role: 'group', 'aria-label': t('composerSelectedGroup') },
+        h('span', { className: 'sm-selrow-label' }, t('composerSelectedSummary', { count: selectedIds.length, max: data?.limits?.manualTopK ?? selectedIds.length })),
+        ...selected.map((memory) => h(MemoryChip, { key: memory.id, t, memory, disabled: busy, onRemove: () => { void save(selectedIds.filter((id) => id !== memory.id)) } })),
+        h('button', { type: 'button', className: 'sm-link-button sm-selrow-clear', disabled: busy, onClick: () => { void save([]) } }, t('composerClear')),
+        problem ? h('span', { className: 'sm-selrow-error', role: 'alert' }, problem) : null,
+      )
+    }
 
     const STYLES = `
 .sm-page{position:relative;display:flex;flex-direction:column;width:100%;height:100%;min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family,inherit);font-size:14px;line-height:1.6}
@@ -1808,6 +2413,56 @@ window.__ModuleLoader__.load({
 .sm-dialog-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:16px;padding-top:12px;border-top:.5px solid var(--dsw-alias-border-l2)}
 .sm-page :focus-visible,.sm-overlay :focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
 .sm-search input:focus-visible,.sm-input:focus-visible,.sm-select:focus-visible{outline:none}
++.sm-mempill{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l3);border-radius:999px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:20px;white-space:nowrap;cursor:pointer;transition:background .12s,border-color .12s,color .12s}
+.sm-mempill:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.sm-mempill[aria-expanded=true]{border-color:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-label-primary)}
+.sm-mempop{position:fixed;z-index:80;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-panel);font-size:13px;line-height:20px}
+.sm-mempop-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 8px 4px 12px;flex:none}
+.sm-mempop-title{display:flex;align-items:center;gap:6px;margin:0;font-size:14px;font-weight:600;line-height:22px}
+.sm-mempop-title .sm-spinner{width:11px;height:11px}
+.sm-mempop-tabs{display:flex;gap:2px;padding:0 10px;border-bottom:.5px solid var(--dsw-alias-border-l3);flex:none}
+.sm-mempop-tab{position:relative;display:inline-flex;align-items:center;height:32px;padding:0 8px;border:0;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12.5px;cursor:pointer}
+.sm-mempop-tab:hover{color:var(--dsw-alias-label-primary)}
+.sm-mempop-tab.is-active{color:var(--dsw-alias-label-primary);font-weight:500}
+.sm-mempop-tab.is-active::after{content:'';position:absolute;right:6px;bottom:-1px;left:6px;height:2px;border-radius:2px;background:var(--dsw-alias-state-business-primary)}
+.sm-mempop-body{flex:1;min-height:0;overflow:auto;padding:10px 12px 12px}
+.sm-mempop-section + .sm-mempop-section{margin-top:12px}
+.sm-mempop-label{color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:600;line-height:19px}
+.sm-mempop-hint{margin:5px 0 0;color:var(--dsw-alias-label-tertiary);font-size:11.5px;line-height:18px}
+.sm-mempop-note{margin:4px 0 0;color:var(--dsw-alias-label-tertiary);font-size:12.5px;line-height:20px}
+.sm-mempop-empty{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:10px 0 4px}
+.sm-mempop-search{box-sizing:border-box;max-width:none;min-width:0;flex-basis:100%;width:100%;margin-bottom:4px}
+.sm-mempop-list{display:flex;flex-direction:column;margin-top:5px}
+.sm-mem-choice{display:flex;align-items:flex-start;gap:8px;padding:7px 6px;border-radius:var(--dsw-radius-sm);cursor:pointer}
+.sm-mem-choice:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.sm-mem-choice input{flex:none;margin:3px 0 0;accent-color:var(--dsw-alias-state-business-primary)}
+.sm-mem-choice-main{display:flex;flex-direction:column;min-width:0;gap:2px;flex:1}
+.sm-mem-choice-title{color:var(--dsw-alias-label-primary);font-size:12.5px;line-height:19px;overflow-wrap:anywhere}
+.sm-mem-choice-body{color:var(--dsw-alias-label-secondary);font-size:11.5px;line-height:18px;overflow-wrap:anywhere}
+.sm-mem-choice-meta{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:2px}
+.sm-mem-space-desc{color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:17px;overflow-wrap:anywhere}
+.sm-mem-manual-tag{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:var(--dsw-radius-xs);background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 12%,transparent);color:var(--dsw-alias-state-business-primary);font-size:11px;line-height:20px}
+.sm-mem-selected-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
+.sm-mem-chips{display:flex;flex-wrap:wrap;gap:5px}
+.sm-mem-chip{display:inline-flex;align-items:center;gap:2px;max-width:100%;height:24px;padding:0 3px 0 8px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:11.5px;line-height:18px}
+.sm-mem-chip-text{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sm-chip-x{display:inline-flex;align-items:center;justify-content:center;flex:none;width:20px;height:20px;padding:0;border:0;border-radius:999px;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer}
+.sm-chip-x:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.sm-chip-x:disabled{opacity:.45;cursor:default}
+.sm-seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.sm-seg-btn{display:inline-flex;align-items:center;justify-content:center;min-height:28px;padding:0 9px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}
+.sm-seg-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.sm-seg-btn.is-active{border-color:transparent;background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground);font-weight:500}
+.sm-seg-btn:disabled,.sm-link-button:disabled{opacity:.45;cursor:default}
+.sm-mempop-select{width:100%;max-width:none;margin-top:6px}
+.sm-mempop-notice{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex:none;margin:0 12px 12px;padding:8px 10px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);font-size:12px;line-height:19px}
+.sm-mempop-notice.is-error{border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 42%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,transparent);color:var(--dsw-alias-state-error-primary)}
+.sm-selrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 6px;padding:6px 8px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);font-size:12px;line-height:18px}
+.sm-selrow-label{color:var(--dsw-alias-label-tertiary);font-size:11.5px}
+.sm-selrow-clear{flex:none;font-size:11.5px}
+.sm-selrow-error{color:var(--dsw-alias-state-error-primary);font-size:11px;line-height:17px}
+.sm-mempill:focus-visible,.sm-mempop-tab:focus-visible,.sm-chip-x:focus-visible,.sm-seg-btn:focus-visible,.sm-selrow .sm-link-button:focus-visible,.sm-mempop .sm-link-button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
+
 @keyframes sm-spin{to{transform:rotate(360deg)}}
 @keyframes sm-fade{from{opacity:0}to{opacity:1}}
 @media (max-width:760px){
@@ -1869,6 +2524,22 @@ window.__ModuleLoader__.load({
 
       const Page = (props) => h(MemoryPage, { ...props, t, confirm, getLocaleId })
       ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL_ID, locale: NS }, Page))
+
+      const ComposerPill = (props) => h(MemoryComposerPill, { ...props, t })
+      ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
+        name: 'conversation.input.left',
+        id: PANEL_ID + '.composer',
+        order: 30,
+        locale: NS,
+      }, ComposerPill))
+
+      const ComposerDock = (props) => h(MemoryComposerDock, { ...props, t })
+      ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
+        name: 'conversation.input.dock',
+        id: PANEL_ID + '.selection',
+        order: 30,
+        locale: NS,
+      }, ComposerDock))
 
       const Confirm = (props) => h(ConfirmHost, { ...props, t, confirm })
       ctx.slots.inject('shell.overlay', () => ctx.slots.register({

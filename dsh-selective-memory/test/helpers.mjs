@@ -60,6 +60,9 @@ export async function sendTurn(svc, session, turn, userText, assistantText, opts
   for (const ev of opts.extraEvents ?? []) svc.onSessionEvent(session, { ...ev, seq: seq++ })
   svc.onSessionEvent(session, { type: 'turn/end', seq: seq++, data: { turn, reason: opts.reason ?? { kind: 'completed' } } })
   await svc.flush()
+  // Most legacy tests exercise one-turn boundaries; batch tests pass flush:false
+  // and call flushWindow explicitly after several turns.
+  if (opts.flush !== false) await svc.flushWindow(session.id, 'test')
 }
 
 export async function seedMemory(svc, seed = {}) {

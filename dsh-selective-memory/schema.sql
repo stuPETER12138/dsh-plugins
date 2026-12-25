@@ -1,10 +1,10 @@
--- DSH selective memory system · SQLite schema (v1 draft, 2026-12-15)
+-- DSH selective memory system · SQLite schema (latest)
 -- Target: Node >= 24 (node:sqlite, SQLite 3.54+), FTS5 enabled.
--- Design doc: DESIGN.md. This file is the runnable DDL for the v1 data model.
+-- Design doc: DESIGN.md. This file is the idempotent DDL for a fresh database.
+-- PRAGMA user_version and ALTER TABLE migrations are owned by src/db.js (SCHEMA_VERSION).
 
 PRAGMA journal_mode = WAL;
 PRAGMA foreign_keys = ON;
-PRAGMA user_version = 1;
 
 -- 1) Memory spaces: the unit a session attaches to (profile / project / topic).
 CREATE TABLE IF NOT EXISTS spaces (
@@ -16,6 +16,11 @@ CREATE TABLE IF NOT EXISTS spaces (
 );
 
 -- 2) One table for all memory kinds. kind decides payload + policy.
+CREATE TABLE IF NOT EXISTS space_activity (
+  space_id   TEXT PRIMARY KEY REFERENCES spaces(id) ON DELETE CASCADE,
+  changed_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS memories (
   id                 TEXT PRIMARY KEY,
   kind               TEXT NOT NULL CHECK (kind IN ('semantic','episodic','procedural','reflective')),
@@ -36,13 +41,17 @@ CREATE TABLE IF NOT EXISTS memories (
   updated_at         INTEGER NOT NULL,
   last_used_at       INTEGER,
   use_count          INTEGER NOT NULL DEFAULT 0,
-  row_hash           TEXT
+  row_hash           TEXT,
+  claim_key          TEXT,
+  origin             TEXT NOT NULL DEFAULT 'legacy',
+  last_confirmed_at  INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_memories_lookup ON memories(kind, space_id, status);
 CREATE INDEX IF NOT EXISTS idx_memories_space_status ON memories(space_id, status);
 CREATE INDEX IF NOT EXISTS idx_memories_supersedes ON memories(supersedes);
 CREATE INDEX IF NOT EXISTS idx_memories_status_policy ON memories(status, inject_policy);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_memories_row_hash ON memories(row_hash) WHERE row_hash IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_memories_claim ON memories(space_id, claim_key, status);
 
 -- 3) Provenance: every memory points back to the turn(s) that produced it.
 CREATE TABLE IF NOT EXISTS memory_sources (
@@ -109,6 +118,7 @@ CREATE TABLE IF NOT EXISTS session_policy (
   read_spaces_json TEXT NOT NULL DEFAULT '[]',
   write_space      TEXT REFERENCES spaces(id) ON DELETE SET NULL,
   source           TEXT NOT NULL DEFAULT 'default' CHECK (source IN ('default','workspace','preset','user')),
+  ephemeral        INTEGER NOT NULL DEFAULT 0,
   updated_at       INTEGER NOT NULL
 );
 
@@ -129,9 +139,19 @@ CREATE TABLE IF NOT EXISTS injection_log (
   memory_ids_json TEXT NOT NULL DEFAULT '[]',
   tokens          INTEGER NOT NULL DEFAULT 0,
   latency_ms      INTEGER,
+  form            TEXT NOT NULL DEFAULT 'auto',
   created_at      INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_injection_session ON injection_log(session_id, created_at);
+
+-- 7a) One pending manual selection per Session. It belongs to the next real
+-- user message and is consumed by that pre-step, never by background turns.
+CREATE TABLE IF NOT EXISTS session_selection (
+  session_id      TEXT PRIMARY KEY,
+  memory_ids_json TEXT NOT NULL DEFAULT '[]',
+  created_at      INTEGER NOT NULL,
+  updated_at      INTEGER NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS memory_events (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -143,6 +163,39 @@ CREATE TABLE IF NOT EXISTS memory_events (
   created_at    INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_events_memory ON memory_events(memory_id, created_at);
+
+-- 7b) Durable extraction windows: one LLM extraction at a task boundary, not per turn.
+CREATE TABLE IF NOT EXISTS extraction_windows (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id      TEXT NOT NULL,
+  window_no       INTEGER NOT NULL,
+  workspace_path  TEXT,
+  status          TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','ready','processing','done','failed')),
+  turns_json      TEXT NOT NULL DEFAULT '[]',
+  turns_count     INTEGER NOT NULL DEFAULT 0,
+  last_seq        INTEGER,
+  selection_json  TEXT,
+  attempts        INTEGER NOT NULL DEFAULT 0,
+  last_error      TEXT,
+  created_at      INTEGER NOT NULL,
+  updated_at      INTEGER NOT NULL,
+  completed_at    INTEGER,
+  UNIQUE(session_id, window_no)
+);
+CREATE INDEX IF NOT EXISTS idx_extraction_windows_status ON extraction_windows(status, updated_at);
+
+-- 7c) Consolidation run history (automatic or explicit; only runs that processed a space).
+CREATE TABLE IF NOT EXISTS consolidation_runs (
+  id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+  ran_at                INTEGER NOT NULL,
+  spaces_json           TEXT NOT NULL DEFAULT '[]',
+  procedures_created    INTEGER NOT NULL DEFAULT 0,
+  reflections_created   INTEGER NOT NULL DEFAULT 0,
+  expired               INTEGER NOT NULL DEFAULT 0,
+  retired               INTEGER NOT NULL DEFAULT 0,
+  archived              INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_consolidation_runs_at ON consolidation_runs(ran_at);
 
 -- 8) FTS5 (trigram tokenizer: Chinese substring matching for queries >= 3 chars).
 --    Queries shorter than 3 chars fall back to LIKE in the retrieval layer.
@@ -176,7 +229,8 @@ END;
 CREATE VIEW IF NOT EXISTS v_active_memories AS
   SELECT * FROM memories
   WHERE status = 'active'
-    AND (valid_until IS NULL OR valid_until > CAST(strftime('%s','now') AS INTEGER) * 1000);
+    AND (valid_until IS NULL OR valid_until > CAST(strftime('%s','now') AS INTEGER) * 1000)
+    AND (valid_from IS NULL OR valid_from <= CAST(strftime('%s','now') AS INTEGER) * 1000);
 
 CREATE VIEW IF NOT EXISTS v_injectable_memories AS
   SELECT * FROM v_active_memories

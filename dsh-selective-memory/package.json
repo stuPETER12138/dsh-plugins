@@ -44,7 +44,8 @@
     "src",
     "locale/*.json",
     "icon.svg",
-    "README.md"
+    "README.md",
+    "USAGE.md"
   ],
   "license": "MIT",
   "engines": {
@@ -69,6 +70,7 @@
     }
   },
   "scripts": {
-    "test": "node test/p1.test.mjs && node test/p2.test.mjs && node test/p3.test.mjs && node test/wiring.test.mjs && node test/client.test.mjs"
+    "test": "node test/p1.test.mjs && node test/p2.test.mjs && node test/p3.test.mjs && node test/v2.test.mjs && node test/v3.test.mjs && node test/v4.test.mjs && node test/v5.test.mjs && node test/v6.test.mjs && node test/v7.test.mjs && node test/v8.test.mjs && node test/wiring.test.mjs && node test/client.test.mjs",
+    "eval": "node test/probes.mjs"
   }
 }

@@ -24,6 +24,7 @@ function rowToPolicy(row) {
     readSpaces: parseJson(row.read_spaces_json, []),
     writeSpace: row.write_space ?? null,
     source: row.source,
+    ephemeral: Boolean(row.ephemeral),
     updatedAt: row.updated_at,
   }
 }
@@ -86,6 +87,13 @@ export class PolicyStore {
     const writeSpace = ws?.writeSpace ?? null
     const source = ws ? 'workspace' : 'default'
     this.db.prepare('INSERT INTO session_policy(session_id, read_mode, write_mode, read_spaces_json, write_space, source, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, readMode, writeMode, JSON.stringify(readSpaces), writeSpace, source, now)
+    return this.getPolicy(id)
+  }
+
+  setEphemeral(sessionId, on = true, now = Date.now()) {
+    const id = String(sessionId)
+    this.ensurePolicy(id, null, now)
+    this.db.prepare('UPDATE session_policy SET ephemeral = ?, updated_at = ? WHERE session_id = ?').run(on ? 1 : 0, now, id)
     return this.getPolicy(id)
   }
 

@@ -1,13 +1,22 @@
 # dsh-selective-memory · DSH 选择性记忆
 
 > 给 DeepSeek Harness（DSH 0.4）用的**默认不记、默认不带**的选择性记忆插件。
-> 一份本地 SQLite、五种记忆类型（semantic / episodic / procedural / working / reflective）、两个独立闸门（read / write）、一个 attach 模型（space），以及左侧栏管理面板。
+> 一份本地 SQLite、五种记忆类型（semantic / episodic / procedural / working / reflective）、两个独立闸门（read / write）、一个 attach 模型（space）、输入区「记忆」按钮与左侧栏管理面板。
 
-设计文档见 [`DESIGN.md`](./DESIGN.md)；可执行 DDL 见 [`schema.sql`](./schema.sql)。
+**当前可运行行为**以本 README 与代码为准；可执行 DDL 见 [`schema.sql`](./schema.sql)。
 
-当前版本：`0.3.0`（已在 DSH Desktop `0.4.0-alpha.1` 实测）。`engines.dsh` 为 `^0.4.0-alpha.1`。
+**v2 优化进行中**：见 [设计文档](./DESIGN.md)、[P0–P3 路线图](./ROADMAP.md) 与 [前沿调研](../docs/research/agent-memory-design.md)；[旧版 v0.1 设计](../docs/archive/selective-memory-DESIGN-v0.1.md) 已归档保留。P0 已落地与待办项列在路线图顶部。日常使用见 [按钮优先的使用手册](./USAGE.md)。`webServer` 是可选的：Web 宿主通过 `ctx.inject` 注册 HTTP/面板路由；headless/TUI 宿主仍加载工具、命令和钩子。
 
-0.3.0 适配 DSH 0.4：组合行改回包根名（0.4 的客户端扫描不把 `/host` 子路径行识别为浏览器 bundle）；优先从 `workingDirectory` 服务读取当前会话目录，保留 `header.cwd` 作为回退；工具注册纳入 `ctx.effect` 生命周期。SQLite 数据格式与已有 `memory.db` 不变。
+当前版本：`0.3.0`（已在 DSH Desktop `0.4.0-alpha.1` 实测）。`engines.dsh` 为 `^0.4.0-alpha.1`。首次打开旧版数据库会自动迁移到当前 schema（v7），并在同目录留下迁移前 `.bak` 备份。
+
+0.3.0 适配 DSH 0.4：组合行改回包根名（0.4 的客户端扫描不把 `/host` 子路径行识别为浏览器 bundle）；优先从 `workingDirectory` 服务读取当前会话目录，保留 `header.cwd` 作为回退；工具注册纳入 `ctx.effect` 生命周期。按钮优先版本把 schema 升到 v7；旧 `memory.db` 由启动迁移自动升级。
+
+## 按钮优先使用
+
+- 安装并启用后，新会话的输入区左侧出现「记忆」胶囊。
+- 点开后，「本轮」搜索并勾选这一次额外带入的记忆（最多 5 条，受 token 预算约束）；「会话」用按钮勾选读取空间、切换读取方式（关闭 / 按需 / 自动）、选择写入空间，并把自动收集设为「只收待审核」。
+- 手动选择保存于 Host（schema v7 的 `session_selection`），只作用于下一条**真实用户消息**，不会被后台步骤消耗；成功注入后清除。注入记录和会话消息来源会区分 `manual` 与自动。
+- 常用设置不再需要 `/memory` 命令；命令继续用于 headless/TUI、自动化与排障。完整操作见 [使用手册](./USAGE.md)。
 
 ## 安装
 
@@ -37,12 +46,12 @@ dsh plugin --profile desktop add D:/GitHub/dsh-plugins/dsh-selective-memory
 
 ## 左侧栏管理面板（0.2.0 引入）
 
-安装并启用后，左侧栏出现「记忆」入口。点击后在主区域打开整页管理面板，不绑定具体会话；会话级读写开关仍由 `/memory` 命令控制。
+安装并启用后，左侧栏出现「记忆」入口。点击后在主区域打开整页管理面板，不绑定具体会话；会话级读写开关在输入区「记忆」→「会话」里，`/memory` 命令仍可作后备。
 
 - **待审核**：列出 `candidate`、`draft` 和 `disputed` 记忆。有待审核项时，首次进入面板默认落在这个页签；否则默认进入「记忆库」。可批准、拒绝或删除；批准后才会参与召回，拒绝后保留用于审计但不再参与召回，面板不提供恢复。
 - **记忆库**：列出最近 500 条记忆，可按类型、状态、空间筛选，搜索标题、正文、关键词与空间，正文完整显示。活跃语义记忆可置顶 / 取消置顶，活跃反思可标记争议，待审核项可批准 / 拒绝，任意条目可删除。数据库超过 500 条时，面板会明确提示只加载了最近 500 条，更早的记忆未参与本页搜索与筛选。
 - **记忆空间**：显示每个空间的种类、说明、创建日期以及记忆数（总数 / 活跃 / 待审核）；可通过「新增空间」表单创建 `topic`、`project`、`profile` 或 `other` 空间，重复或非法 ID 会提示失败。
-- **活动记录**：查看最近 30 条会话策略、最近 50 条注入记录（含完整会话与记忆 ID）和最近 50 条审计事件（含完整对象与详情）；点「立即巩固」可手动运行一次 `consolidate()` 并显示清理、推断与归档的计数。每次手动巩固的结果会继续显示在维护卡中，并记在本机浏览器存储里。
+- **活动记录**：查看最近 30 条会话策略（含本会话写入配额 `已创建 / 上限`）、最近 50 条注入记录（含完整会话、记忆 ID 与自动/手动方式）和最近 50 条审计事件（含完整对象与详情）；点「立即巩固」可手动运行一次 `consolidate()` 并显示清理、推断与归档的计数。还显示最近 20 个抽取窗口的状态、轮数、尝试次数和最后错误，可重试或丢弃未完成窗口。每次手动巩固的结果会继续显示在维护卡中，并记在本机浏览器存储里。
 - **反馈与安全**：操作结果会显示在吸顶提示条中；删除、拒绝、标记争议都会先弹出确认框（Esc 取消、焦点限制在弹框内、关闭后归还焦点）。右上角「刷新」会重新读取状态。
 - **主题与语言**：全部界面颜色使用 `--dsw-*` 主题令牌，中英文案随 DSH 语言设置切换。只读取和写入本机已有 SQLite 记忆库，不新增外部网络访问。
 
@@ -50,12 +59,16 @@ dsh plugin --profile desktop add D:/GitHub/dsh-plugins/dsh-selective-memory
 
 ## 默认行为（重要）
 
-- **新会话默认 `read_mode=off, write_mode=off`**：不抽取、不调 LLM、不注入、记忆工具 DENIED。
-- 想用记忆必须显式选择：先 attach 一个记忆空间（默认内置 `profile`），再开启 read / write 模式。
+- **新会话默认 `read_mode=off, write_mode=off`**：不自动抽取、不调用 LLM、不自动注入，读取类工具 DENIED；写模式 off 也不阻止用户在明确请求时写入（需有写入空间）。
+- 想用记忆必须显式选择：新会话点输入区「记忆」→「会话」，勾选读取空间并选择读取方式；`/memory` 命令是等价后备。
+- **本轮手动选择**：点「记忆」→「本轮」搜索并勾选，选择对下一条真实用户消息生效；在按需模式下也能带入，绕过相关度阈值和同会话已注入去重，但仍受空间权限、不可注入策略、每条最多 `manualTopK`（默认 5）和总 token 预算约束。成功注入后清除；关闭读取、取消空间或删除记忆会剪除不再可用的选择。
 - 记忆空间（space）：`profile`（个人）、`project:<x>`、`topic:<x>`，可自行新增；**不 attach 的空间读不到**。
 - 注入内容是 `trusted="false"` 的独立 user 角色消息（`<memory_context>`），不是系统提示，也不是指令。
+- **自动抽取按窗口进行**：`turn/end` 只捕获本轮快照并维护临时 working，不逐轮调用 LLM；一个会话的多轮内容在 compaction/summary、会话结束、窗口达到 `maxWindowTurns`（默认 12）或空闲达到 `extractIdleMinutes`（默认 10 分钟）后合并成一个持久窗口，一次调用 LLM。完成窗口不会重复处理；失败窗口保留 attempts / last_error 并会在后续边界重试。
+- **证据与冲突**：semantic 只在用户消息原文中找到 quote 才入库，助手内容不能单独证明 semantic；同一会话里重复的同一原文不重复增加来源或置信度。自动抽取产生冲突时旧值与挑战者都冻结，拒绝挑战者恢复旧值，拒绝旧值则挑战者回到候选等待决定。
+- **证据驱动巩固**：程序的 success_count / failure_count / last_verified_at 每轮按当前 active episode 重算，只有达到独立成功门槛且无失败反例才创建 candidate；已拒绝的旧程序不再阻塞新候选。反思按独立 session 计支持，正文与教训完全一致且来源为 user_explicit/user_confirmed 的 semantic 也可作为一份独立证据（模型推断 semantic 不计入）；证据减少会把 active 降回 draft；重复巩固不累加支持数。后台 `consolidate()` 只扫描有活动记录的 space，处理后清脏；显式 `consolidate([space])` 仍可强制运行。每次实际处理 space 的运行会记入 `consolidation_runs`，维护卡显示服务器上最近一次（包括后台自动）巩固的结果；空的 consolidate 不写入历史。
 
-## 一条龙示例
+## 命令后备示例
 
 ```text
 /memory attach profile                 # 只读空间 + read_mode=on-demand
@@ -104,7 +117,7 @@ dsh plugin --profile desktop add D:/GitHub/dsh-plugins/dsh-selective-memory
 | semantic | 长期事实 / 偏好 / 约定；`subject.attribute.value` 支持冲突与 supersede | `on-hit`；`pinned` 每轮 |
 | episodic | 会话/任务摘要 + 原话指针；`episode_search` 按需查 | 不自动注入 |
 | procedural | 流程（when_to_use / preconditions / steps / pitfalls） | 触发匹配时给提纲，`procedure_get` 取全文 |
-| working | 会话级 goal / plan / open_loops / decided / recent_summary | only `auto` 模式自动带（≤300 tokens） |
+| working | 会话级临时状态；不是长期记忆 | 不自动注入；`working_get` 按需读 |
 | reflective | 多 episode 重复教训的规律；draft → approve → active | 仅 active 且 conf≥0.7，最多 1–2 条 |
 
 更多细节（状态机、完整 DDL、读写伪代码、51 条验收用例、风险与路线）见 `DESIGN.md`。
@@ -112,27 +125,36 @@ dsh plugin --profile desktop add D:/GitHub/dsh-plugins/dsh-selective-memory
 ## 配置（`Config`，自动设置页）
 
 默认值见 `src/config.js`：`defaultReadMode=off`、`defaultWriteMode=off`、`autoApproveConfidence=0.75`、
-`budgetTokens=1000`、`workingBudgetTokens=300`、`recallMinScore=0.35`、`recallDeadlineMs=300`、
-`candidateTtlDays=30`、`workingTtlHours=72`、`idleConsolidateMinutes=45`、`reflectionMinEvidence=2`、
-`reflectionMinConfidence=0.70`、`procedureMinSuccesses=3`、`maxActiveReflectionsPerSpace=50`、`maxWritesPerSession=20`。
+`budgetTokens=1000`、`recallMinScore=0.35`、`recallDeadlineMs=300`、
+`candidateTtlDays=30`、`workingTtlHours=72`、`idleConsolidateMinutes=45`、`extractIdleMinutes=10`、`maxWindowTurns=12`、`reflectionMinEvidence=2`、
+`reflectionMinConfidence=0.70`、`procedureMinSuccesses=3`、`maxActiveReflectionsPerSpace=50`、`maxWritesPerSession=20`、`manualTopK=5`。
 
-配置可在 profile 的 `cordis.patch.yml` 覆盖（id 为 `dsh-selective-memory`）。
+配置可在 profile 的 `cordis.patch.yml` 覆盖（id 为 `dsh-selective-memory`）。`recallDeadlineMs` 小于等于 0 时关闭召回时限；触发时限会保留已收集的 pinned 条目、停止添加低优先级候选，并写入不包含查询正文的 `recall-timeout` 审计事件。working 已不自动注入，因此 `workingBudgetTokens` 已从配置移除。
 
 ## 测试与验证
 
 ```sh
-npm test                  # 以下五项全部执行
+npm test                  # 以下十二项全部执行
 node test/p1.test.mjs     # 26 tests
 node test/p2.test.mjs     # 20 tests
 node test/p3.test.mjs     # 5 tests
-node test/wiring.test.mjs # 6 tests（mock Cordis ctx + HTTP 面板 + 面板汇总/动作 + 0.4 工作目录）
+node test/v2.test.mjs     # 13 tests（P0：注入策略、权限、事务、迁移、召回预算/时限、完整性）
+node test/v3.test.mjs     # 4 tests（P1.1：claimKey / origin / valid_from）
+node test/v4.test.mjs     # 7 tests（P1.2：边界窗口 / 持久化 / 恢复 / 幂等 / 重试与丢弃）
+node test/v5.test.mjs     # 3 tests（P1.3：用户证据 / 冲突收尾）
+node test/v6.test.mjs     # 5 tests（P1.4：巩固计数 / 反例 / 证据失效 / semantic 证据）
+node test/v7.test.mjs     # 3 tests（P1.4：dirty space 调度 / v5 迁移 / 运行历史）
+node test/v8.test.mjs     # 4 tests（按钮选择：schema v7 / 手动召回与预算 / 权限与持久化）
+node test/wiring.test.mjs # 11 tests（HTTP 会话/动作与手动注入 + 可选 webServer 注入 + 原面板/工作目录/目标/无 webServer）
 node test/client.test.mjs # 3 tests（清单、Slot 注册、字典键一致、样式只用主题令牌）
 ```
 
-- 全部用系统 Node 26 的 `node:sqlite`（SQLite 3.54.1）跑通；共 **60 个测试**全部通过。
-- 用 DSH 0.4.0-alpha.1 的 CLI 将本目录装入**隔离的临时 DSH_HOME**：`engines.dsh` 通过，`--dump-config` 出现 `# == @local/dsh-selective-memory` 与包根行；Web 服务启动后 `__DSH_BOOT__` 列出本插件并成功提供 0.4 客户端 bundle（200，91,353 字节含内部前缀）。
-- 在同一个隔离实例中实测 `/selective-memory`（200 HTML）、`/selective-memory/api/state`（200 JSON，内置 `profile` 空间可读），并自动创建了 `dsh-selective-memory/memory.db`。
-- 0.4 运行时下 `ctx.tools.register`、`ctx.commands.register`、三条 HTTP 路由和三个事件钩子的接线由 `wiring.test.mjs` 与隔离启动双重覆盖。浏览器面板的静态注册、双语键和主题 token 约束由 `client.test.mjs` 覆盖；本次没有改动面板交互。
+- 全部用系统 Node 26 的 `node:sqlite`（SQLite 3.54.1）跑通；共 **104 个测试**全部通过。
+- 本地质量探针：`npm run eval` 运行 14 个确定性场景并输出命中、误注入、守卫、token 与检索 P95；基线见 [docs/eval/memory-probes-baseline.md](../docs/eval/memory-probes-baseline.md)。它不是端到端回答质量评测。
+- **真实 DSH headless 注入/恢复已验证**（临时 profile + 本地假模型 provider）：DSH 会话日志记录来源为 `dsh-selective-memory` 的 `user/message`，`--session-id` 恢复后旧注入与新问题同时出现在模型请求中；详见 [real-dsh-host-verification.md](../docs/eval/real-dsh-host-verification.md)。真实模型写入质量与压缩路径仍未验证。
+- 用 DSH 0.4.0-alpha.1 的 CLI 将本目录装入**隔离的临时 DSH_HOME**：`engines.dsh` 通过，`--dump-config` 出现 `# == @local/dsh-selective-memory` 与包根行；Web 服务启动后 `__DSH_BOOT__` 列出本插件，客户端 bundle 返回 200（2026-12-25 实测 131,254 字节含内部前缀）。
+- 在同一个隔离实例中实测 `/selective-memory`（200 HTML）、`/selective-memory/api/state`（200 JSON，内置 `profile` 空间可读）、`/selective-memory/api/session`（登录 200、未登录 401）和会话设置/选择动作。
+- 0.4 运行时下 `ctx.tools.register`、`ctx.commands.register`、**四条** HTTP 路由和三个事件钩子的接线由 `wiring.test.mjs` 与隔离启动双重覆盖；可选 `webServer` 走真实 Cordis `ctx.inject` 路径，无 webServer 时插件仍激活（W-08 / W-11）。新增按钮优先 UI 的组件交互、手动注入、迁移与删除清理见 [button-first-memory-ui.md](../docs/eval/button-first-memory-ui.md)。
 - 若插件页条目暂未刷新出新的标题、图标或版本号，重新打开 **插件** 页或重启 DSH 后由 DSH 重新读取清单；插件功能本身不依赖该显示缓存。
 
 ## 卸载
@@ -143,10 +165,10 @@ node test/client.test.mjs # 3 tests（清单、Slot 注册、字典键一致、�
 
 ## 已知未做 / 后续
 
-- **输入框「记忆胶囊」**（client slot 的 pill UI）仍未实现：会话策略使用 `/memory` 命令，记忆管理使用左侧栏「记忆」面板或旧的 `/selective-memory` 独立页。
+- **输入区「记忆」胶囊已落地**：包括本轮多选、已选行、删除/清空、搜索和会话设置；首版未做 `write auto` 按钮、用户可用的 ephemeral 开关、工作区默认策略和正文编辑表单。管理仍使用左侧栏「记忆」面板或旧的 `/selective-memory` 独立页。
 - **面板的读取上限**：记忆库最多加载最近 500 条，待审核队列最多加载最近 200 条，注入与审计各 50 条；更大的库仍可通过工具、命令与检索访问全部。面板提示中会区分「当前显示」与数据库总数。
 - **面板不编辑记忆正文、不改名或删除记忆空间**：目前支持审核、置顶、标记争议、删除与新建空间；其他修改请通过命令或直接管理 SQLite。
-- 语义检索暂时只用 FTS5 trigram + JS 词面打分；1000 条 active 实测 P95 ≈ 1.8–3.0ms。向量召回留到 Phase 4（评测证明不够再加）。
+- 语义检索暂时只用 FTS5 trigram + JS 词面打分；1000 条 active 实测 P95 ≈ 1.8–3.0ms。向量召回未做；是否引入和先决条件见 [ROADMAP.md](./ROADMAP.md) 的 P3（提案）。
 - 反思/程序推断当前基于「episode 的 lesson / steps 重复」规则（确定性、可测）；LLM 辅助归纳可作为后续增强。
-- ephemeral（敏感/临时会话）标记目前只在内存运行时（`service.markEphemeral(sessionId, true)`），重启不复位；后续可持久化到 session_policy。
+- ephemeral（敏感/临时会话）标记已持久化到 `session_policy`：重启后仍生效，并覆盖工具、命令、后台抽取、working 与自动召回；关闭后恢复。
 - 导入/导出只做 JSON 全量；跨设备同步未做。

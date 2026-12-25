@@ -21,14 +21,19 @@ function makeCtx(opts = {}) {
   const disposers = []
   const llmCalls = []
   const workingDirectory = opts.workingDirectory
+  const webServer = opts.noWebServer ? undefined : { register(route) { routes.push(route); return () => {} } }
   const ctx = {
     logger: { warn() {}, info() {}, error() {}, debug() {} },
-    get(name) { return name === 'workingDirectory' ? workingDirectory : undefined },
+    get(name) {
+      if (name === 'workingDirectory') return workingDirectory
+      if (name === 'goals') return opts.goals
+      return undefined
+    },
     on(event, fn) { handlers.set(event, fn); return () => {} },
     effect(fn) { const d = fn(); if (typeof d === 'function') disposers.push(d) },
     tools: { register(def) { tools.push(def); return () => {} } },
     commands: { register(def) { commands.push(def); return () => {} } },
-    webServer: { register(route) { routes.push(route); return () => {} } },
+    webServer,
     llm: {
       stream(options) {
         llmCalls.push(options)
@@ -40,7 +45,14 @@ function makeCtx(opts = {}) {
       },
     },
   }
-  apply(ctx, { dbPath: opts.dbPath ?? ':memory:', idleConsolidateMinutes: 0 })
+  if (opts.webServerViaInject) {
+    ctx.webServer = undefined
+    ctx.inject = (deps, callback) => {
+      assert.ok(Array.isArray(deps) && deps.includes('webServer'))
+      callback({ ...ctx, get(name) { if (name === 'webServer') return webServer; return ctx.get(name) } })
+    }
+  }
+  apply(ctx, { dbPath: opts.dbPath ?? ':memory:', idleConsolidateMinutes: 0, extractIdleMinutes: 0 })
   return { ctx, handlers, tools, commands, routes, llmCalls, disposers, workingDirectory }
 }
 
@@ -70,12 +82,12 @@ function fakeRes() {
   return { out, res: { writeHead(status, headers) { out.status = status; out.headers = headers }, end(text) { out.body = String(text ?? '') } } }
 }
 
-test('W-01 插件注册：8 个工具、2 个命令、3 条 HTTP 路由、3 个钩子', async () => {
+test('W-01 插件注册：8 个工具、2 个命令、4 条 HTTP 路由、3 个钩子', async () => {
   const m = makeCtx()
   assert.equal(m.tools.length, 8)
   assert.deepEqual(m.tools.map((t) => t.name).sort(), ['episode_search', 'memory_forget', 'memory_get', 'memory_remember', 'memory_search', 'procedure_get', 'reflection_list', 'working_get'].sort())
   assert.deepEqual(m.commands.map((c) => c.name).sort(), ['memory', 'remember'])
-  assert.equal(m.routes.length, 3)
+  assert.equal(m.routes.length, 4)
   assert.ok(m.handlers.has('session/event') && m.handlers.has('session/disposed') && m.handlers.has('agent/pre-step'))
   for (const t of m.tools) {
     assert.equal(t.parameters.type, 'object')
@@ -97,6 +109,7 @@ test('W-02 钩子闭环：命令开策略 → 事件捕获 → LLM 抽取 → pr
   onEvent(session, userEvent('以后都用 pnpm，别用 npm', 2))
   onEvent(session, { type: 'assistant/message', seq: 3, data: { turn: 1, step: 1, message: { id: 'a1', content: [{ type: 'text', text: '好的，以后统一用 pnpm。' }] } } })
   onEvent(session, { type: 'turn/end', seq: 4, data: { turn: 1, reason: { kind: 'completed' } } })
+  onEvent(session, { type: 'compaction/summary', seq: 5, data: {} })
   assert.ok(await waitFor(async () => {
     const st = await stateOf(m, session)
     return st.memories.some((x) => x.kind === 'semantic' && x.status === 'active')
@@ -129,6 +142,16 @@ async function stateOf(m, session) {
   const route = m.routes.find((r) => r.path === '/selective-memory/api/state')
   const { res, out } = fakeRes()
   await route.handler({ socket: { remoteAddress: '127.0.0.1' } }, res)
+  assert.equal(out.status, 200)
+  return JSON.parse(out.body)
+}
+
+async function sessionStateOf(m, sessionId, query = '') {
+  const route = m.routes.find((r) => r.path === '/selective-memory/api/session')
+  assert.ok(route, 'missing session API route')
+  const { res, out } = fakeRes()
+  const url = '/selective-memory/api/session?sessionId=' + encodeURIComponent(sessionId) + '&q=' + encodeURIComponent(query)
+  await route.handler({ socket: { remoteAddress: '127.0.0.1' }, url }, res)
   assert.equal(out.status, 200)
   return JSON.parse(out.body)
 }
@@ -185,6 +208,60 @@ test('W-06 DSH 0.4 工作目录：优先读取 workingDirectory 服务，回退 
   }
 })
 
+test('W-07 当前目标只读并入召回查询；complete 目标不参与', async () => {
+  let goalCalls = 0
+  let phase = 'active'
+  const m = makeCtx({ goals: { get() { goalCalls += 1; return { phase, objective: '用户偏好 pnpm 管理依赖' } } } })
+  const writer = { id: 'wire-goal-w', header: { cwd: 'D:/Project/Goal' } }
+  for (const cmd of ['attach profile', 'write-space profile', 'write auto', 'auto']) {
+    const res = await invokeCommand(m.commands, 'memory', writer, cmd)
+    assert.equal(res.kind, 'success', cmd + ' -> ' + res.text)
+  }
+  const remember = m.commands.find((c) => c.name === 'remember')
+  const seed = await remember.handler({ agent: { session: writer }, rawInput: '用户偏好 pnpm 管理依赖' })
+  assert.equal(seed.kind, 'success', seed.text)
+
+  const reader = { id: 'wire-goal-r', header: { cwd: 'D:/Project/Goal' } }
+  for (const cmd of ['attach profile', 'auto']) {
+    const res = await invokeCommand(m.commands, 'memory', reader, cmd)
+    assert.equal(res.kind, 'success', cmd + ' -> ' + res.text)
+  }
+  const onPreStep = m.handlers.get('agent/pre-step')
+  const claimed = { id: 'u-goal-1', role: 'user', content: [{ type: 'text', text: '今天天气不错' }], source: { kind: 'user' } }
+  const payload = { agent: { session: reader }, messages: [claimed], modelSelection: { provider: 'p', model: 'm' }, turn: 1, step: 1, signal: new AbortController().signal }
+  const decision = await onPreStep(payload, async () => ({ kind: 'enter', messages: payload.messages }))
+  const injected = decision.messages.find((x) => x.source?.kind === 'dsh-selective-memory')
+  assert.ok(injected, '活动目标应帮助召回 pnpm 记忆')
+  assert.match(injected.content[0].text, /pnpm/)
+  assert.ok(goalCalls >= 1, '应读取宿主目标服务')
+
+  phase = 'complete'
+  const reader2 = { id: 'wire-goal-r2', header: { cwd: 'D:/Project/Goal' } }
+  for (const cmd of ['attach profile', 'auto']) {
+    const res = await invokeCommand(m.commands, 'memory', reader2, cmd)
+    assert.equal(res.kind, 'success', cmd + ' -> ' + res.text)
+  }
+  const claimed2 = { id: 'u-goal-2', role: 'user', content: [{ type: 'text', text: '今天午餐吃什么' }], source: { kind: 'user' } }
+  const payload2 = { agent: { session: reader2 }, messages: [claimed2], modelSelection: { provider: 'p', model: 'm' }, turn: 1, step: 1, signal: new AbortController().signal }
+  const decision2 = await onPreStep(payload2, async () => ({ kind: 'enter', messages: payload2.messages }))
+  assert.equal(decision2.messages.length, 1, 'complete 目标不应进入查询或触发召回')
+})
+
+test('W-08 无 webServer 的 headless Host 仍能激活工具、命令与钩子', async () => {
+  const m = makeCtx({ noWebServer: true })
+  assert.equal(m.tools.length, 8)
+  assert.equal(m.commands.length, 2)
+  assert.equal(m.routes.length, 0)
+  assert.ok(m.handlers.has('session/event') && m.handlers.has('session/disposed') && m.handlers.has('agent/pre-step'))
+})
+
+test('W-11 真实 Cordis 可选服务：通过 ctx.inject 等到 webServer 后注册四条路由', async () => {
+  const m = makeCtx({ webServerViaInject: true })
+  assert.equal(m.routes.length, 4)
+  assert.ok(m.routes.some((route) => route.path === '/selective-memory/api/session'))
+  assert.ok(m.handlers.has('agent/pre-step'))
+})
+
 test('W-04 HTTP 面板：loopback 状态 JSON、非 loopback 403；action 审批可用', async () => {
   const m = makeCtx()
   const stateRoute = m.routes.find((r) => r.path === '/selective-memory/api/state')
@@ -202,6 +279,13 @@ test('W-04 HTTP 面板：loopback 状态 JSON、非 loopback 403；action 审批
   // state shape
   const state = await stateOf(m, null)
   assert.ok(Array.isArray(state.spaces) && Array.isArray(state.memories) && Array.isArray(state.candidates))
+  assert.ok(Array.isArray(state.extractionWindows), 'state should expose extraction windows')
+  assert.ok(state.extractionWindowSummary && typeof state.extractionWindowSummary === 'object', 'state should expose window counts')
+  assert.equal(state.extractionWindowSummary.total, 0)
+  assert.ok(Array.isArray(state.consolidationRuns), 'state should expose consolidation runs')
+  const missingWindow = await postAction(m, { action: 'retry-window', id: 999999 })
+  assert.equal(missingWindow.ok, false)
+  assert.equal(missingWindow.code, 'NOT_FOUND')
   assert.ok(state.spaces.some((s) => s.id === 'profile'))
   // create a candidate via service command then approve through HTTP action
   const session = { id: 'wire-2', header: { cwd: 'D:/X' } }
@@ -211,6 +295,7 @@ test('W-04 HTTP 面板：loopback 状态 JSON、非 loopback 403；action 审批
   onEvent(session, { type: 'turn/start', seq: 1, data: { turn: 1 } })
   onEvent(session, userEvent('以后都用 pnpm，别用 npm', 2))
   onEvent(session, { type: 'turn/end', seq: 3, data: { turn: 1, reason: { kind: 'completed' } } })
+  onEvent(session, { type: 'compaction/summary', seq: 4, data: {} })
   let candidateId = null
   assert.ok(await waitFor(async () => { const st = await stateOf(m, session); const c = st.candidates.find((x) => x.kind === 'semantic'); if (c) candidateId = c.id; return Boolean(c) }))
   const { Readable } = await import('node:stream')
@@ -257,6 +342,7 @@ test('W-05 侧栏面板状态与操作：汇总准确、待审核含候选、可
   onEvent(session, { type: 'turn/start', seq: 1, data: { turn: 1 } })
   onEvent(session, userEvent('以后都用 pnpm，别用 npm', 2))
   onEvent(session, { type: 'turn/end', seq: 3, data: { turn: 1, reason: { kind: 'completed' } } })
+  onEvent(session, { type: 'compaction/summary', seq: 4, data: {} })
   let candidateId = null
   assert.ok(await waitFor(async () => {
     const st = await stateOf(m, session)
@@ -309,6 +395,68 @@ test('W-05 侧栏面板状态与操作：汇总准确、待审核含候选、可
   assert.deepEqual(await postAction(m, { action: 'approve', id: 'missing' }), { ok: false, code: 'NOT_FOUND', text: '记忆不存在' })
   assert.equal((await postAction(m, { action: 'nope' })).ok, false)
   assert.equal((await postAction(m, { action: 'approve' })).ok, false)
+})
+
+
+async function selectForTest(m, session, text) {
+  const policy = await postAction(m, { action: 'set-session-policy', sessionId: session.id, policy: { readMode: 'on-demand', readSpaces: ['profile'] } })
+  assert.equal(policy.ok, true, JSON.stringify(policy))
+  const remembered = await invokeCommand(m.commands, 'remember', session, 'profile :: ' + text)
+  assert.equal(remembered.kind, 'success', remembered.text)
+  const found = await sessionStateOf(m, session.id, text.slice(0, 8))
+  assert.ok(found.memories.length >= 1, 'the new memory should be selectable')
+  const selected = await postAction(m, { action: 'set-session-selection', sessionId: session.id, memoryIds: [found.memories[0].id] })
+  assert.equal(selected.ok, true, JSON.stringify(selected))
+  return { chosen: found.memories[0].id, policy }
+}
+
+test('W-09 会话 API：按钮改策略并按空间搜索，选定记忆随真实用户消息只注入一次', async () => {
+  const m = makeCtx()
+  const session = { id: 'wire-session', header: { cwd: 'D:/X' } }
+  const initial = await sessionStateOf(m, session.id)
+  assert.equal(initial.ok, true)
+  assert.equal(initial.policy.readMode, 'off')
+  assert.ok(initial.spaces.some((space) => space.id === 'profile'))
+  assert.equal(initial.memories.length, 0)
+  const { chosen } = await selectForTest(m, session, '用户偏好先给结论，再解释原因')
+  const state = await sessionStateOf(m, session.id)
+  assert.deepEqual(state.selection.memoryIds, [chosen])
+  assert.equal(state.selection.memories[0].id, chosen)
+  const onPreStep = m.handlers.get('agent/pre-step')
+  const claimed = { id: 'manual-u1', role: 'user', content: [{ type: 'text', text: '请按我的习惯来解释' }], source: { kind: 'user' } }
+  const payload = { agent: { session }, messages: [claimed], modelSelection: { provider: 'p', model: 'm' }, turn: 2, step: 1, signal: new AbortController().signal }
+  const decision = await onPreStep(payload, async () => ({ kind: 'enter', messages: payload.messages }))
+  assert.equal(decision.kind, 'enter')
+  assert.equal(decision.messages.length, 2)
+  const injected = decision.messages.find((message) => message !== claimed)
+  assert.equal(injected.source.kind, 'dsh-selective-memory')
+  assert.equal(injected.source.form, 'manual')
+  assert.match(injected.content[0].text, /manual\]/)
+  assert.deepEqual((await sessionStateOf(m, session.id)).selection.memoryIds, [], '成功的预步骤应消费本轮选择')
+  const injections = (await stateOf(m, session)).injections
+  assert.equal(injections[0].form, 'manual')
+  assert.ok(injections[0].memoryIds.includes(chosen))
+  assert.equal((await postAction(m, { action: 'set-session-selection', sessionId: session.id, memoryIds: ['missing'] })).code, 'INVALID_SELECTION')
+})
+
+test('W-10 没有真实用户消息的 pre-step 不消耗手动选择；下一条真实用户消息才消费', async () => {
+  const m = makeCtx()
+  const session = { id: 'wire-session-background', header: { cwd: 'D:/Y' } }
+  const { chosen } = await selectForTest(m, session, '用户偏好先结论后细节')
+  const onEvent = m.handlers.get('session/event')
+  onEvent(session, userEvent('这是一个已经记录的普通问题', 7))
+  const onPreStep = m.handlers.get('agent/pre-step')
+  const notice = { id: 'auto-notice', role: 'user', content: [{ type: 'text', text: '后台通知' }], source: { kind: 'goal' } }
+  const payload = { agent: { session }, messages: [notice], modelSelection: { provider: 'p', model: 'm' }, turn: 3, step: 1, signal: new AbortController().signal }
+  const background = await onPreStep(payload, async () => ({ kind: 'enter', messages: payload.messages }))
+  assert.equal(background.messages.length, 1)
+  assert.equal(background.messages[0], notice, '没有新的人工用户消息时不注入手动选择')
+  assert.deepEqual((await sessionStateOf(m, session.id)).selection.memoryIds, [chosen], '后台步骤不能消费选择')
+  const real = { id: 'manual-u2', role: 'user', content: [{ type: 'text', text: '现在按我的偏好回答' }], source: { kind: 'user' } }
+  const payload2 = { ...payload, messages: [real] }
+  const decision = await onPreStep(payload2, async () => ({ kind: 'enter', messages: payload2.messages }))
+  assert.ok(decision.messages.some((message) => message.source?.kind === 'dsh-selective-memory' && message.source.form === 'manual'))
+  assert.deepEqual((await sessionStateOf(m, session.id)).selection.memoryIds, [], '真实用户消息的预步骤才消费选择')
 })
 
 if (process.argv[1] && process.argv[1].endsWith('wiring.test.mjs')) { await run('WIRING'); }

@@ -3,7 +3,7 @@ import path from 'node:path'
 import { openDatabase, defaultDbPath } from './src/db.js'
 import { SelectiveMemoryService } from './src/service.js'
 import { resolveConfig } from './src/config.js'
-import { extractText } from './src/util.js'
+import { latestUserPrompt, hasRealUserMessage, combineQueryWithGoal } from './src/util.js'
 import { renderPanelHtml, sendJson, readJsonBody, isLoopbackRequest } from './panel.js'
 
 export const name = 'dsh-selective-memory'
@@ -19,12 +19,13 @@ try {
       defaultWriteMode: Schema.union(['off', 'candidates', 'auto']).default('off'),
       autoApproveConfidence: Schema.number().default(0.75),
       budgetTokens: Schema.number().default(1000),
-      workingBudgetTokens: Schema.number().default(300),
       recallMinScore: Schema.number().default(0.35),
       recallDeadlineMs: Schema.number().default(300),
       candidateTtlDays: Schema.number().default(30),
       workingTtlHours: Schema.number().default(72),
       idleConsolidateMinutes: Schema.number().default(45),
+      extractIdleMinutes: Schema.number().default(10),
+      maxWindowTurns: Schema.number().default(12),
       reflectionMinEvidence: Schema.number().default(2),
       reflectionMinConfidence: Schema.number().default(0.70),
       procedureMinSuccesses: Schema.number().default(3),
@@ -33,6 +34,7 @@ try {
       semanticTopK: Schema.number().default(5),
       reflectiveTopK: Schema.number().default(2),
       proceduralTopK: Schema.number().default(1),
+      manualTopK: Schema.number().default(5),
       halfLifeDays: Schema.object({
         semantic: Schema.number().default(180),
         episodic: Schema.number().default(90),
@@ -45,7 +47,7 @@ try {
   // Outside a DSH host (tests) there is no @deepseek-ai/schemastery to import; Config stays undefined.
 }
 
-export const inject = ['tools', 'commands', 'llm', 'webServer']
+export const inject = ['tools', 'commands', 'llm']
 
 const PENDING_STATUSES = ['candidate', 'draft', 'disputed']
 
@@ -68,7 +70,7 @@ function currentCwd(ctx, session) {
 function buildPanelState(service) {
   let policies = []
   try {
-    policies = service.db.prepare('SELECT * FROM session_policy ORDER BY updated_at DESC LIMIT 30').all().map((r) => ({ sessionId: r.session_id, readMode: r.read_mode, writeMode: r.write_mode, readSpaces: JSON.parse(r.read_spaces_json || '[]'), writeSpace: r.write_space, updatedAt: r.updated_at }))
+    policies = service.db.prepare('SELECT * FROM session_policy ORDER BY updated_at DESC LIMIT 30').all().map((r) => ({ sessionId: r.session_id, readMode: r.read_mode, writeMode: r.write_mode, readSpaces: JSON.parse(r.read_spaces_json || '[]'), writeSpace: r.write_space, updatedAt: r.updated_at, writesUsed: service.repo.countCreatedBySession(r.session_id), maxWritesPerSession: service.cfg.maxWritesPerSession }))
   } catch {}
   const spaces = service.policy.listSpaces()
   const byStatus = Object.create(null)
@@ -93,6 +95,9 @@ function buildPanelState(service) {
     spaces,
     memories: service.repo.list({ limit: 500 }),
     candidates: service.repo.list({ statuses: PENDING_STATUSES, limit: 200 }),
+    extractionWindows: service.listExtractionWindows(20),
+    extractionWindowSummary: service.extractionWindowSummary(),
+    consolidationRuns: service.listConsolidationRuns(10),
     injections: service.injectionLogs(50),
     events: service.memoryEvents(50),
     policies,
@@ -135,6 +140,16 @@ function applyPanelAction(service, body = {}) {
       }, Date.now())
     case 'consolidate':
       return { ok: true, summary: service.consolidate(), text: '已执行巩固' }
+    case 'set-session-policy':
+      return service.setSessionPolicy(body.sessionId, body.policy ?? body.patch ?? body.settings ?? {})
+    case 'set-session-selection':
+      return service.setSessionSelection(body.sessionId, body.memoryIds)
+    case 'clear-session-selection':
+      return service.clearSessionSelection(body.sessionId)
+    case 'retry-window':
+      return service.retryWindow(body.id)
+    case 'discard-window':
+      return service.discardWindow(body.id)
     default:
       return { ok: false, error: 'unknown action' }
   }
@@ -202,16 +217,28 @@ export function apply(ctx, rawConfig = {}) {
   // ── agent/pre-step: optional recall injection (waterfall, fail-open) ──
   ctx.effect(() => ctx.on('agent/pre-step', async (payload, next) => {
     let memoryText = null
+    let manualUsed = []
+    let sessionId = null
     try {
       const session = payload?.agent?.session
       if (session) {
+        sessionId = session.id
         service.noteSelection(session.id, payload.modelSelection)
-        if (!service.rt(session.id).ephemeral) {
-          const fromMessages = (payload.messages ?? []).map((m) => extractText(m?.content)).filter(Boolean).join('\n')
-          const query = (fromMessages || service.rt(session.id).lastUserText || '').slice(-2000)
+        service.noteCwd(session.id, currentCwd(ctx, session))
+        if (!service.isEphemeral(session.id)) {
+          const userQuery = latestUserPrompt(payload.messages, service.rt(session.id).lastUserText)
+          let goal
+          try {
+            const goals = typeof ctx.get === 'function' ? ctx.get('goals') : undefined
+            if (goals && typeof goals.get === 'function') goal = goals.get(payload.agent)
+          } catch {
+            // Goal lookup is an optional enrichment; it must never disable recall.
+          }
+          const query = combineQueryWithGoal(userQuery, goal)
           if (query) {
-            const result = service.recallAuto({ sessionId: session.id, query, cwd: currentCwd(ctx, session), turn: payload.turn ?? null, step: payload.step ?? null })
-            if (result?.text) memoryText = result.text
+            const manualIds = hasRealUserMessage(payload.messages) ? service.getPendingManualSelection(session.id) : []
+            const result = service.recallAuto({ sessionId: session.id, query, cwd: currentCwd(ctx, session), turn: payload.turn ?? null, step: payload.step ?? null, manualIds })
+            if (result?.text) { memoryText = result.text; manualUsed = result.manualIds ?? [] }
           }
         }
       }
@@ -227,13 +254,14 @@ export function apply(ctx, rawConfig = {}) {
         id: randomUUID(),
         role: 'user',
         content: [{ type: 'text', text: memoryText }],
-        source: { kind: 'dsh-selective-memory', form: 'recall' },
+        source: { kind: 'dsh-selective-memory', form: manualUsed.length > 0 ? 'manual' : 'recall' },
       }
       let idx = -1
       for (let i = messages.length - 1; i >= 0; i--) if (claimed.includes(messages[i])) { idx = i; break }
       const nextMessages = idx >= 0
         ? [...messages.slice(0, idx + 1), memoryMessage, ...messages.slice(idx + 1)]
         : [...messages, memoryMessage]
+      if (manualUsed.length > 0) service.clearSessionSelection(sessionId)
       return { ...decision, messages: nextMessages }
     } catch (error) {
       try { logger.warn?.(`[selective-memory] inject failed (fail-open): ${error?.message || error}`) } catch {}
@@ -345,12 +373,55 @@ export function apply(ctx, rawConfig = {}) {
       try { sendJson(res, 500, { ok: false, error: String(error?.message || error) }) } catch {}
     }
   }
-  if (ctx.webServer && typeof ctx.webServer.register === 'function') {
+  // Web UI is optional so the plugin also runs in headless/TUI hosts. In a
+  // real Cordis host the optional service becomes visible only through a
+  // scoped inject; a plain ctx.get/ctx.webServer read at apply time can miss it.
+  const registerHttpRoutes = (routeCtx, webServer) => {
     try {
-      ctx.effect(() => ctx.webServer.register({ kind: 'exact', path: '/selective-memory', handler: guard((req, res) => { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); res.end(renderPanelHtml()) }) }), 'dsh-selective-memory: panel page')
-      ctx.effect(() => ctx.webServer.register({ kind: 'exact', path: '/selective-memory/api/state', handler: guard((req, res) => { sendJson(res, 200, buildPanelState(service)) }) }), 'dsh-selective-memory: panel state')
-      ctx.effect(() => ctx.webServer.register({ kind: 'exact', path: '/selective-memory/api/action', handler: guard(async (req, res) => { const body = await readJsonBody(req); sendJson(res, 200, applyPanelAction(service, body)) }) }), 'dsh-selective-memory: panel action')
+      routeCtx.effect(() => webServer.register({ kind: 'exact', path: '/selective-memory', handler: guard((req, res) => { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); res.end(renderPanelHtml()) }) }), 'dsh-selective-memory: panel page')
+      routeCtx.effect(() => webServer.register({ kind: 'exact', path: '/selective-memory/api/state', handler: guard((req, res) => { sendJson(res, 200, buildPanelState(service)) }) }), 'dsh-selective-memory: panel state')
+      routeCtx.effect(() => webServer.register({ kind: 'exact', path: '/selective-memory/api/session', handler: guard((req, res) => {
+        let sessionId = null
+        let query = ''
+        try { const u = new URL(req.url || '/', 'http://localhost'); sessionId = u.searchParams.get('sessionId'); query = u.searchParams.get('q') || '' } catch {}
+        sendJson(res, 200, service.getComposerState(sessionId, query, 30))
+      }) }), 'dsh-selective-memory: composer state')
+      routeCtx.effect(() => webServer.register({ kind: 'exact', path: '/selective-memory/api/action', handler: guard(async (req, res) => { const body = await readJsonBody(req); sendJson(res, 200, applyPanelAction(service, body)) }) }), 'dsh-selective-memory: panel action')
     } catch (error) { try { logger.warn?.(`[selective-memory] panel routes failed: ${error?.message || error}`) } catch {} }
+  }
+  if (typeof ctx.inject === 'function') {
+    try {
+      ctx.inject(['webServer'], (webCtx) => {
+        let webServer = null
+        try { webServer = typeof webCtx.get === 'function' ? webCtx.get('webServer') : null } catch {}
+        if (!webServer) { try { webServer = webCtx.webServer ?? null } catch {} }
+        if (webServer && typeof webServer.register === 'function') registerHttpRoutes(webCtx, webServer)
+      })
+    } catch (error) { try { logger.warn?.(`[selective-memory] webServer injection failed: ${error?.message || error}`) } catch {} }
+  } else {
+    // Reduced contexts without Cordis injection (unit tests) still receive routes directly.
+    let webServer = null
+    try { webServer = typeof ctx.get === 'function' ? ctx.get('webServer') : null } catch {}
+    if (!webServer) { try { webServer = ctx.webServer ?? null } catch {} }
+    if (webServer && typeof webServer.register === 'function') registerHttpRoutes(ctx, webServer)
+  }
+
+  // ── idle extraction windows ───────────────────────────────────────────
+  if (Number(config.extractIdleMinutes) > 0) {
+    ctx.effect(() => {
+      let disposed = false
+      let timer = null
+      const tick = async () => {
+        if (disposed) return
+        try { await service.flushIdleWindows() } catch (error) { try { logger.warn?.(`[selective-memory] flush idle windows failed: ${error?.message || error}`) } catch {} }
+        if (disposed) return
+        timer = setTimeout(tick, Math.max(1, Number(config.extractIdleMinutes)) * 60000)
+        timer.unref?.()
+      }
+      timer = setTimeout(tick, Math.max(1, Number(config.extractIdleMinutes)) * 60000)
+      timer.unref?.()
+      return () => { disposed = true; if (timer) clearTimeout(timer) }
+    }, 'dsh-selective-memory: idle extraction')
   }
 
   // ── idle consolidator ──────────────────────────────────────────────────

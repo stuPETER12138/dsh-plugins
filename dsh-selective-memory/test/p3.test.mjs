@@ -90,7 +90,7 @@ test('E-09 反思不套娃：evidence 全指向 episodic；重复 consolidate �
 
 test('P3-SKILL Procedural → SKILL.md 候选导出（不自动生效）', async () => {
   const { svc } = createSvc(null)
-  const proc = svc.createProcedure({ spaceId: 'profile', proc: { name: '发布 desktop 版', whenToUse: '发布 release 前', preconditions: '工作区干净', steps: ['pnpm build', 'pnpm smoke', 'git tag'], pitfalls: '不要先 push', keywords: '发布 release' }, status: 'active', actor: 'user' })
+  const proc = svc.createProcedure({ spaceId: 'profile', sessionId: 's-p3-skill', proc: { name: '发布 desktop 版', whenToUse: '发布 release 前', preconditions: '工作区干净', steps: ['pnpm build', 'pnpm smoke', 'git tag'], pitfalls: '不要先 push', keywords: '发布 release' }, status: 'active', actor: 'user' })
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-skill-'))
   try {
     const res = svc.exportProcedureSkill(proc.id, { write: true, dataDir: tmp })

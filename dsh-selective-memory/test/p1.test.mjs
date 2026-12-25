@@ -308,7 +308,7 @@ test('D-07 阈值：不相关 active 不注入', async () => {
 })
 
 // ───────────────────────── E / F 组（P1 部分） ─────────────────────────
-test('E-07 working：auto 会话带 working 块；dispose 清理；write 产生候选', async () => {
+test('E-07 working：仅会话临时状态，不自动注入；dispose 清理；无 LLM 不逐轮生成 episode', async () => {
   const { svc } = createSvc(null)
   const s = S('s-e07')
   await svc.handleCommand('s-e07', 'attach profile')
@@ -319,9 +319,9 @@ test('E-07 working：auto 会话带 working 块；dispose 清理；write 产生�
   const w = svc.working.get('s-e07')
   assert.ok(w && w.goal.includes('CORS'))
   const r = svc.recallAuto({ sessionId: 's-e07', query: 'CORS 登录页' })
-  assert.ok(r && r.text.includes('[working]'))
-  assert.ok(r.tokens <= svc.cfg.budgetTokens)
-  assert.ok(svc.repo.list({ kind: 'episodic' }).length >= 1, 'write 开启应产生 episode')
+  assert.equal(r, null, 'working 不再自动注入；没有其他命中时不应有上下文')
+  assert.ok(!(r?.text ?? '').includes('[working]'))
+  assert.equal(svc.repo.list({ kind: 'episodic' }).length, 0, '没有抽取结果时不应逐轮生成 fallback episode')
   await svc.onSessionDisposed(s)
   assert.equal(svc.working.get('s-e07'), null)
   assert.equal(svc.runtimes.has('s-e07'), false)
@@ -372,7 +372,7 @@ test('F-06 schema 幂等：重复执行 schema.sql 不报错，对象数正确',
   db.exec(schema)
   const count = db.prepare("SELECT count(*) AS c FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").get()
   const v = db.prepare('PRAGMA user_version').get()
-  assert.equal(v.user_version, 1)
+  assert.equal(v.user_version, 0, 'schema.sql 本身不写版本；版本由 db.js 的 SCHEMA_VERSION 管理')
   assert.ok(Number(count.c) >= 30, 'objects=' + count.c)
 })
 

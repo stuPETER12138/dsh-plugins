@@ -91,7 +91,7 @@ test('B-09 memory_remember 需用户明确要求；用户说「记住…」才�
   assert.equal(svc.repo.list({ kind: 'semantic' }).length, 1)
 })
 
-test('C-01 精确去重：同一事实两次 → 1 行、2 个 source、confidence 上升', async () => {
+test('C-01 精确去重：同一证据重复 → 1 行、1 个 source、confidence 不涨', async () => {
   const { svc } = createSvc(DEFAULT_LLM)
   svc.noteSelection('s-c01', { provider: 'p', model: 'm' })
   await enableWriteAutoOffRead(svc, 's-c01')
@@ -101,8 +101,8 @@ test('C-01 精确去重：同一事实两次 → 1 行、2 个 source、confiden
   await sendTurn(svc, s, 2, '以后都用 pnpm，别用 npm', '好的')
   const sem = svc.repo.list({ kind: 'semantic' })
   assert.equal(sem.length, 1)
-  assert.equal(svc.repo.getSources(before.id).length, 2)
-  assert.ok(sem[0].confidence > before.confidence, `conf ${before.confidence} -> ${sem[0].confidence}`)
+  assert.equal(svc.repo.getSources(before.id).length, 1)
+  assert.equal(sem[0].confidence, before.confidence, '同一原文重复不应被当成独立支持')
 })
 
 test('C-02 自动冲突：两条 disputed 不注入；用户选 npm → npm active、pnpm superseded', async () => {
@@ -231,7 +231,8 @@ test('D-06 短查询：2 字「偏好」走 LIKE 回退命中', async () => {
 })
 
 test('E-01 Episodic：auto 普通提问不注入 episode；episode_search 能查到摘要', async () => {
-  const { svc } = createSvc(null)
+  const { svc } = createSvc(async () => JSON.stringify({ semantic: [], procedural: [], working: null, episodic: { title: '修复 CORS', summary: '修复 CORS 问题，最终把配置改到 nginx', outcome: 'success', decisions: ['改 nginx'], artifacts: [], lesson: '', keywords: ['CORS', 'nginx'] } }))
+  svc.noteSelection('s-e01', { provider: 'p', model: 'm' })
   const s = S('s-e01')
   await svc.handleCommand('s-e01', 'attach profile')
   await svc.handleCommand('s-e01', 'write-space profile')
@@ -255,7 +256,7 @@ test('E-01 Episodic：auto 普通提问不注入 episode；episode_search 能查
 
 test('E-02 Procedural：任务命中才给提纲；procedure_get 返回全文；未命中不注入', async () => {
   const { svc } = createSvc(null)
-  const proc = svc.createProcedure({ spaceId: 'profile', proc: { name: '发布 desktop 版', whenToUse: '发布 release 或打 tag 前', preconditions: '工作区干净', steps: ['pnpm build', 'pnpm smoke', 'git tag', 'git push --tags'], pitfalls: '不要先 push', keywords: '发布 release tag' }, status: 'active', actor: 'user' })
+  const proc = svc.createProcedure({ spaceId: 'profile', sessionId: 's-e02', proc: { name: '发布 desktop 版', whenToUse: '发布 release 或打 tag 前', preconditions: '工作区干净', steps: ['pnpm build', 'pnpm smoke', 'git tag', 'git push --tags'], pitfalls: '不要先 push', keywords: '发布 release tag' }, status: 'active', actor: 'user' })
   await svc.handleCommand('s-e02', 'attach profile')
   await svc.handleCommand('s-e02', 'auto')
   const r = svc.recallAuto({ sessionId: 's-e02', query: '今天要发布 release，怎么打 tag' })
