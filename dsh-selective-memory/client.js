@@ -217,42 +217,41 @@ window.__ModuleLoader__.load({
         modeAuto: '自动',
         modeCandidates: '先入候选',
         composerPill: '记忆',
-        composerPillSelected: '记忆 · {count}',
-        composerTitle: '选择记忆',
-        composerTabTurn: '本轮',
-        composerTabSession: '会话',
-        composerSearch: '搜索可带入的记忆',
+        composerPillSelected: '记忆，已选 {count} 条',
+        composerPickTitle: '选择记忆',
+        composerSettings: '会话设置',
+        composerBack: '返回选择',
+        composerPickHint: '只用于下一条消息',
+        composerSearch: '搜索记忆…',
         composerSearchLabel: '搜索可带入的记忆',
         composerLoading: '正在读取记忆…',
-        composerLoadFailed: '无法读取当前会话的记忆设置。',
-        composerReadOff: '当前读取关闭。到「会话」勾选空间并选择读取方式后，才可选择本轮记忆。',
-        composerGoSession: '去会话设置',
+        composerReadOff: '读取已关闭。到「会话设置」选择读取空间。',
         composerSelectedSummary: '本轮已选 {count} / {max}',
-        composerSelectedHint: '只用于下一条发送的消息；成功注入后清除。按需模式下也可以这样手动带入。',
         composerClear: '清空',
-        composerClearAll: '清空本轮选择',
         composerRemove: '移除 {title}',
         composerSelectedGroup: '本轮选择的记忆',
-        composerNoMemories: '当前没有可带入的记忆',
-        composerNoMatches: '没有匹配的可带入记忆',
-        composerNoMatchesHint: '换个关键词，或确认空间和读取方式。',
-        composerSessionSaved: '设置立即保存，只影响当前会话。',
+        composerNoMemories: '还没有可带入的记忆',
+        composerNoMatches: '没有匹配的记忆',
+        composerNoMatchesHint: '换个关键词，或确认读取空间和读取设置。',
         composerReadSpaces: '读取空间',
-        composerReadSpacesHint: '只有勾选的空间可被读取；不会自动带入其他空间。',
+        composerReadSpacesHint: '只在勾选的空间里读取。',
         composerReadMode: '读取方式',
-        composerReadHint: '按需不自动带入，可搜索并手动选择；自动还会召回相关记忆。',
-        composerWriteMode: '自动收集',
-        composerCollectCandidates: '只收待审核',
-        composerWriteHint: '只控制自动抽取。明确说“记住…”或使用 /remember 仍可写入，不受这个开关限制。',
-        composerWriteAutoNote: '当前写入方式为“自动”（由命令设置）；可用下方按钮改为关闭或只收待审核。',
+        composerReadEnabled: '读取记忆',
+        composerReadEnabledHint: '关闭后，本会话不读取，也不带入记忆。',
+        composerReadAuto: '自动带入',
+        composerReadAutoHint: '开启后按当前消息自动召回；关闭时仍可手动选择或搜索记忆。',
         composerWriteSpace: '写入空间',
         composerWriteSpaceNone: '未选择',
-        composerWriteSpaceRequired: '先选择写入空间，才可开启自动收集。',
-        composerNoSpaces: '还没有记忆空间。请在左侧「记忆」页新建。',
-        composerEmptyFirst: '先选择要读取的空间，再开始自动召回或手动选择。',
+        composerWriteEnabled: '自动收集',
+        composerWriteEnabledHint: '自动提取的内容先进入「待审核」，批准后才可能被召回。',
+        composerWriteHint: '明确说“记住…”仍可写入，不受这个开关影响。',
+        composerWriteAutoNote: '当前为自动写入（由命令设置）。切换本开关会改为待审核或关闭。',
+        composerWriteSpaceRequired: '先选择写入空间，才能开启自动收集。',
+        composerNoSpaces: '还没有记忆空间，请先在左侧「记忆」页新建。',
         composerEphemeral: '当前会话是临时会话，不读取也不写入记忆。',
         composerSelectionLimit: '本轮最多选择 {count} 条记忆。',
-        composerSpaceRequired: '先至少勾选一个读取空间。',
+        composerSpaceRequired: '先勾选至少一个读取空间。',
+        composerSettingSaved: '这些设置只影响当前会话，更改立即保存。',
         errorAuth: '登录状态已失效，请重新加载 DSH 页面。',
         errorForbidden: '当前页面无权访问本机记忆库。',
         errorNetwork: '无法连接本机记忆服务。',
@@ -442,42 +441,41 @@ window.__ModuleLoader__.load({
         modeAuto: 'Auto',
         modeCandidates: 'Candidates first',
         composerPill: 'Memory',
-        composerPillSelected: 'Memory · {count}',
-        composerTitle: 'Choose memory',
-        composerTabTurn: 'This message',
-        composerTabSession: 'Session',
-        composerSearch: 'Search memories to include',
+        composerPillSelected: 'Memory, {count} selected',
+        composerPickTitle: 'Choose memory',
+        composerSettings: 'Session settings',
+        composerBack: 'Back to memory',
+        composerPickHint: 'For your next message only',
+        composerSearch: 'Search memories…',
         composerSearchLabel: 'Search memories to include',
         composerLoading: 'Loading memories…',
-        composerLoadFailed: 'Could not load memory settings for this session.',
-        composerReadOff: 'Reading is off. In Session, choose spaces and a reading mode before selecting memories for this message.',
-        composerGoSession: 'Open session settings',
+        composerReadOff: 'Reading is off. Choose readable spaces in Session settings.',
         composerSelectedSummary: 'Selected {count} / {max}',
-        composerSelectedHint: 'Applies only to the next message and clears after it is injected.',
         composerClear: 'Clear',
-        composerClearAll: 'Clear this message’s selection',
         composerRemove: 'Remove {title}',
         composerSelectedGroup: 'Memories selected for this message',
-        composerNoMemories: 'No memories are currently available to include',
+        composerNoMemories: 'No memories available to include',
         composerNoMatches: 'No matching memories',
-        composerNoMatchesHint: 'Try another search, or check the spaces and reading mode.',
-        composerSessionSaved: 'Changes are saved immediately and apply only to this session.',
+        composerNoMatchesHint: 'Try another search, or check the readable spaces and settings.',
         composerReadSpaces: 'Readable spaces',
-        composerReadSpacesHint: 'Only checked spaces can be read. Other spaces stay out of this session.',
+        composerReadSpacesHint: 'Read only from checked spaces.',
         composerReadMode: 'Reading mode',
-        composerReadHint: 'On demand does not inject automatically; search and manual picks still work. Auto also recalls relevant memories.',
-        composerWriteMode: 'Automatic capture',
-        composerCollectCandidates: 'Collect for review',
-        composerWriteHint: 'Controls automatic extraction only. A clear “remember…” request or /remember can still write when a write space is set.',
-        composerWriteAutoNote: 'Write mode is currently Auto (set by command). Use the buttons below to switch to Off or Collect for review.',
+        composerReadEnabled: 'Read memory',
+        composerReadEnabledHint: 'When off, this session reads nothing and adds no memories.',
+        composerReadAuto: 'Recall automatically',
+        composerReadAutoHint: 'Recalls relevant memories for each message. When off, you can still pick memories or search.',
         composerWriteSpace: 'Write space',
         composerWriteSpaceNone: 'Not selected',
+        composerWriteEnabled: 'Automatic capture',
+        composerWriteEnabledHint: 'Automatic extractions go to Review and are used only after approval.',
+        composerWriteHint: 'An explicit “remember…” request can still write memory regardless of this switch.',
+        composerWriteAutoNote: 'Write mode is currently Auto (set by command). Toggling this switch changes it to the review queue or Off.',
         composerWriteSpaceRequired: 'Choose a write space before enabling automatic capture.',
-        composerNoSpaces: 'There are no memory spaces yet. Create one in the Memory page on the left.',
-        composerEmptyFirst: 'Choose a readable space first, then use automatic recall or select memories.',
+        composerNoSpaces: 'No memory spaces yet. Create one in the Memory page on the left.',
         composerEphemeral: 'This is a temporary session: memory is neither read nor written.',
         composerSelectionLimit: 'You can select at most {count} memories for one message.',
         composerSpaceRequired: 'Choose at least one readable space first.',
+        composerSettingSaved: 'These settings apply only to this session and save immediately.',
         errorAuth: 'The login session expired. Reload the DSH page.',
         errorForbidden: 'This page cannot access the local memory store.',
         errorNetwork: 'Could not reach the local memory service.',
@@ -839,6 +837,9 @@ window.__ModuleLoader__.load({
       pin: ['M8 1.9c1.9 0 3.5 1.5 3.5 3.4 0 1.3-.7 2.4-1.7 3l.7 3H5.5l.7-3a3.5 3.5 0 0 1-1.7-3C4.5 3.4 6.1 1.9 8 1.9Z', 'M8 11.3v2.6'],
       search: ['M7 2.8a4.2 4.2 0 1 1 0 8.4 4.2 4.2 0 0 1 0-8.4Z', 'M10.1 10.1 13.6 13.6'],
       close: ['M4 4l8 8', 'M12 4l-8 8'],
+      chevron: ['M3.3 6 8 10.7 12.7 6'],
+      check: ['M3.4 8.2 6.4 11.2 12.6 4.7'],
+      back: ['M9.3 3.2 4.5 8l4.8 4.8'],
     }
 
     function Glyph({ name, size = 16 }) {
@@ -1943,11 +1944,10 @@ window.__ModuleLoader__.load({
 
     function MemoryChip({ t, memory, disabled, onRemove }) {
       const title = memoryTitle(memory, t)
-      const label = truncate(title, 28)
       return h(
         'span',
         { className: 'sm-mem-chip' },
-        h('span', { className: 'sm-mem-chip-text', title }, label),
+        h('span', { className: 'sm-mem-chip-text', title }, truncate(title, 28)),
         h('button', {
           type: 'button',
           className: 'sm-chip-x',
@@ -1959,9 +1959,32 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function MemorySwitch({ label, description, checked, disabled, onToggle }) {
+      return h(
+        'div',
+        { className: 'sm-mem-switchrow' },
+        h(
+          'span',
+          { className: 'sm-mem-switchcopy' },
+          h('span', { className: 'sm-mem-switchlabel' }, label),
+          description ? h('span', { className: 'sm-mem-switchdesc' }, description) : null,
+        ),
+        h('button', {
+          type: 'button',
+          role: 'switch',
+          'aria-checked': checked,
+          'aria-label': label,
+          title: description,
+          className: 'sm-mem-switch' + (checked ? ' is-on' : ''),
+          disabled,
+          onClick: () => onToggle(!checked),
+        }, h('span', { className: 'sm-mem-switchthumb', 'aria-hidden': 'true' })),
+      )
+    }
+
     function MemoryComposerPill({ sessionId, t }) {
       const [open, setOpen] = useState(false)
-      const [tab, setTab] = useState('turn')
+      const [view, setView] = useState('pick')
       const [query, setQuery] = useState('')
       const [searchQuery, setSearchQuery] = useState('')
       const [busy, setBusy] = useState(null)
@@ -1974,6 +1997,7 @@ window.__ModuleLoader__.load({
 
       useEffect(() => {
         setOpen(false)
+        setView('pick')
         setQuery('')
         setSearchQuery('')
         setNotice(null)
@@ -2016,15 +2040,14 @@ window.__ModuleLoader__.load({
       }, [open])
 
       useEffect(() => {
-        if (!open || tab !== 'turn') return undefined
+        if (!open || view !== 'pick') return undefined
         const timer = window.setTimeout(() => { if (searchRef.current) searchRef.current.focus() }, 0)
         return () => window.clearTimeout(timer)
-      }, [open, tab])
+      }, [open, view])
 
       const policy = data?.policy
       const spaces = data?.spaces ?? EMPTY_LIST
       const memories = data?.memories ?? EMPTY_LIST
-      const selected = data?.selection?.memories ?? EMPTY_LIST
       const selectedIds = data?.selection?.memoryIds ?? EMPTY_LIST
       const limit = Number(data?.limits?.manualTopK ?? 5)
       const controlsDisabled = busy !== null
@@ -2046,6 +2069,13 @@ window.__ModuleLoader__.load({
         } finally {
           setBusy(null)
         }
+      }
+
+      function toggleOpen() {
+        setNotice(null)
+        if (open) { setOpen(false); return }
+        setView('pick')
+        setOpen(true)
       }
 
       function toggleMemory(memoryId) {
@@ -2073,160 +2103,168 @@ window.__ModuleLoader__.load({
         savePolicy(patch)
       }
 
-      function chooseReadMode(mode) {
-        if (mode !== 'off' && (policy?.readSpaces?.length ?? 0) === 0) {
+      function setReadEnabled(enabled) {
+        if (enabled && (policy?.readSpaces?.length ?? 0) === 0) {
           setNotice({ kind: 'error', text: t('composerSpaceRequired') })
           return
         }
-        savePolicy({ readMode: mode })
+        savePolicy({ readMode: enabled ? 'on-demand' : 'off' })
       }
 
-      function chooseWriteMode(mode) {
-        if (mode === 'candidates' && !policy?.writeSpace) {
+      function setAutoRead(enabled) {
+        if (enabled && (policy?.readSpaces?.length ?? 0) === 0) {
+          setNotice({ kind: 'error', text: t('composerSpaceRequired') })
+          return
+        }
+        savePolicy({ readMode: enabled ? 'auto' : 'on-demand' })
+      }
+
+      function setAutoCapture(enabled) {
+        if (enabled && !policy?.writeSpace) {
           setNotice({ kind: 'error', text: t('composerWriteSpaceRequired') })
           return
         }
-        savePolicy({ writeMode: mode })
+        savePolicy({ writeMode: enabled ? 'candidates' : 'off' })
       }
 
       function chooseWriteSpace(value) {
         savePolicy(value === '' ? { writeSpace: null, writeMode: 'off' } : { writeSpace: value })
       }
 
-      function renderTurn() {
-        if (!policy) return null
-        if (policy.ephemeral) return h('p', { className: 'sm-mempop-note' }, t('composerEphemeral'))
-        if (policy.readMode === 'off' || (policy.readSpaces?.length ?? 0) === 0) {
-          return h('div', { className: 'sm-mempop-empty' },
-            h('p', { className: 'sm-mempop-note' }, t('composerReadOff')),
-            h('button', { type: 'button', className: 'sm-btn sm-btn-sm', onClick: () => setTab('session') }, t('composerGoSession')),
-          )
-        }
-        const noMatches = memories.length === 0
-        return h(
-          React.Fragment,
-          null,
-          selected.length > 0
-            ? h('div', { className: 'sm-mempop-section' },
-                h('div', { className: 'sm-mem-selected-head' },
-                  h('span', { className: 'sm-mempop-label' }, t('composerSelectedSummary', { count: selected.length, max: limit })),
-                  h('button', { type: 'button', className: 'sm-link-button', disabled: controlsDisabled, onClick: () => { void act({ action: 'set-session-selection', sessionId, memoryIds: [] }) } }, t('composerClear')),
-                ),
-                h('div', { className: 'sm-mem-chips', role: 'group', 'aria-label': t('composerSelectedGroup') },
-                  selected.map((memory) => h(MemoryChip, { key: memory.id, t, memory, disabled: controlsDisabled, onRemove: () => toggleMemory(memory.id) })),
-                ),
-                h('p', { className: 'sm-mempop-hint' }, t('composerSelectedHint')),
-              )
-            : null,
-          h('div', { className: 'sm-mempop-section' },
-            h('div', { className: 'sm-search sm-mempop-search' },
-              h(Glyph, { name: 'search', size: 14 }),
-              h('input', {
-                ref: searchRef,
-                type: 'search',
-                value: query,
-                placeholder: t('composerSearch'),
-                'aria-label': t('composerSearchLabel'),
-                onChange: (event) => setQuery(event.target.value),
-              }),
-              query !== '' ? h('button', { type: 'button', className: 'sm-search-clear', 'aria-label': t('composerClear'), onClick: () => setQuery('') }, h(Glyph, { name: 'close', size: 11 })) : null,
-            ),
-            loading && memories.length === 0
-              ? h('p', { className: 'sm-mempop-note' }, t('composerLoading'))
-              : noMatches
-                ? h('div', { className: 'sm-mempop-empty' }, h('p', { className: 'sm-mempop-note' }, t(query.trim() === '' ? 'composerNoMemories' : 'composerNoMatches')), query.trim() === '' ? null : h('p', { className: 'sm-mempop-hint' }, t('composerNoMatchesHint')))
-                : h('div', { className: 'sm-mempop-list' }, memories.map((memory) => {
-                    const checked = selectedIds.includes(memory.id)
-                    return h('label', { key: memory.id, className: 'sm-mem-choice' },
-                      h('input', { type: 'checkbox', checked, disabled: controlsDisabled || (!checked && selectedIds.length >= limit), onChange: () => toggleMemory(memory.id) }),
-                      h('span', { className: 'sm-mem-choice-main' },
-                        h('span', { className: 'sm-mem-choice-title' }, memoryTitle(memory, t)),
-                        h('span', { className: 'sm-mem-choice-body' }, truncate(memory.body || '', 110)),
-                        h('span', { className: 'sm-mem-choice-meta' },
-                          h('span', { className: 'sm-tag' }, kindLabel(t, memory.kind)),
-                          h('span', { className: 'sm-space-tag' }, String(memory.spaceId ?? '')),
-                          memory.injectPolicy === 'pinned' ? h('span', { className: 'sm-mem-manual-tag' }, t('pinned')) : null,
-                        ),
-                      ),
-                    )
-                  })),
-          ),
+      function renderPickerFooter() {
+        if (!policy || policy.ephemeral) return null
+        const left = selectedIds.length > 0
+          ? h('div', { className: 'sm-mempop-foot-left' },
+              h('span', { className: 'sm-mempop-footnote' }, t('composerSelectedSummary', { count: selectedIds.length, max: limit })),
+              h('button', { type: 'button', className: 'sm-mempop-link', disabled: controlsDisabled, onClick: () => { void act({ action: 'set-session-selection', sessionId, memoryIds: [] }) } }, t('composerClear')),
+            )
+          : h('span', { className: 'sm-mempop-footnote' }, t('composerPickHint'))
+        return h('div', { className: 'sm-mempop-foot' },
+          left,
+          h('button', { type: 'button', className: 'sm-mempop-link', onClick: () => { setNotice(null); setView('settings') } }, t('composerSettings')),
         )
       }
 
-      function renderSession() {
+      function renderPicker() {
         if (!policy) return null
-        if (policy.ephemeral) return h('p', { className: 'sm-mempop-note' }, t('composerEphemeral'))
-        const readModes = ['off', 'on-demand', 'auto']
-        const writeModes = ['off', 'candidates']
+        if (policy.ephemeral) return h('div', { className: 'sm-mempop-empty' }, h('p', { className: 'sm-mempop-note' }, t('composerEphemeral')))
+        if (policy.readMode === 'off' || (policy.readSpaces?.length ?? 0) === 0) {
+          return h('div', { className: 'sm-mempop-empty' }, h('p', { className: 'sm-mempop-note' }, t('composerReadOff')))
+        }
+        const needle = query.trim()
         return h(
           React.Fragment,
           null,
-          h('p', { className: 'sm-mempop-note' }, t('composerSessionSaved')),
-          h('div', { className: 'sm-mempop-section' },
-            h('div', { className: 'sm-mempop-label' }, t('composerReadSpaces')),
+          h('div', { className: 'sm-search sm-mempop-search' },
+            h(Glyph, { name: 'search', size: 14 }),
+            h('input', {
+              ref: searchRef,
+              type: 'search',
+              value: query,
+              placeholder: t('composerSearch'),
+              'aria-label': t('composerSearchLabel'),
+              onChange: (event) => setQuery(event.target.value),
+            }),
+            query !== '' ? h('button', { type: 'button', className: 'sm-search-clear', 'aria-label': t('composerClear'), onClick: () => setQuery('') }, h(Glyph, { name: 'close', size: 11 })) : null,
+          ),
+          loading && memories.length === 0
+            ? h('div', { className: 'sm-mempop-empty' }, h('p', { className: 'sm-mempop-note' }, t('composerLoading')))
+            : memories.length === 0
+              ? h('div', { className: 'sm-mempop-empty' },
+                  h('p', { className: 'sm-mempop-note' }, t(needle === '' ? 'composerNoMemories' : 'composerNoMatches')),
+                  needle === '' ? null : h('p', { className: 'sm-mempop-hint' }, t('composerNoMatchesHint')),
+                )
+              : h('div', { className: 'sm-mempop-list', role: 'group', 'aria-label': t('composerPickTitle') }, memories.map((memory) => {
+                  const checked = selectedIds.includes(memory.id)
+                  const title = memoryTitle(memory, t)
+                  const raw = String(memory.body ?? '').replace(/\s+/g, ' ').trim()
+                  return h('button', {
+                    key: memory.id,
+                    type: 'button',
+                    className: 'sm-mem-pick' + (checked ? ' is-selected' : ''),
+                    'aria-pressed': checked,
+                    title: raw || title,
+                    disabled: controlsDisabled,
+                    onClick: () => toggleMemory(memory.id),
+                  },
+                    h('span', { className: 'sm-mem-pick-mark', 'aria-hidden': 'true' }, checked ? h(Glyph, { name: 'check', size: 11 }) : null),
+                    h('span', { className: 'sm-mem-pick-copy' },
+                      h('span', { className: 'sm-mem-pick-title' }, title),
+                      raw !== '' ? h('span', { className: 'sm-mem-pick-body' }, truncate(raw, 84)) : null,
+                      h('span', { className: 'sm-mem-pick-meta' },
+                        h('span', null, kindLabel(t, memory.kind)),
+                        h('span', null, ' · '),
+                        h('span', null, String(memory.spaceId ?? '')),
+                        memory.injectPolicy === 'pinned' ? h('span', null, ' · ' + t('pinned')) : null,
+                      ),
+                    ),
+                  )
+                })),
+        )
+      }
+
+      function renderSettings() {
+        if (!policy) return null
+        if (policy.ephemeral) return h('div', { className: 'sm-mempop-empty' }, h('p', { className: 'sm-mempop-note' }, t('composerEphemeral')))
+        const readSpaces = policy.readSpaces ?? []
+        const readOn = policy.readMode !== 'off'
+        const autoOn = policy.readMode === 'auto'
+        const captureOn = policy.writeMode !== 'off'
+        return h(
+          React.Fragment,
+          null,
+          h('div', { className: 'sm-mem-field' },
+            h('h3', { className: 'sm-mem-field-title' }, t('composerReadSpaces')),
             spaces.length === 0
               ? h('p', { className: 'sm-mempop-note' }, t('composerNoSpaces'))
-              : h('div', { className: 'sm-mempop-list' }, spaces.map((space) => h('label', { key: space.id, className: 'sm-mem-choice' },
-                  h('input', { type: 'checkbox', checked: (policy.readSpaces ?? []).includes(space.id), disabled: controlsDisabled, onChange: (event) => toggleReadSpace(space.id, event.target.checked) }),
-                  h('span', { className: 'sm-mem-choice-main' },
-                    h('span', { className: 'sm-mem-choice-title' }, space.id),
-                    h('span', { className: 'sm-mem-choice-meta' },
-                      h('span', { className: 'sm-tag' }, spaceKindLabel(t, space.kind)),
-                      space.description ? h('span', { className: 'sm-mem-space-desc' }, space.description) : null,
-                    ),
-                  ),
-                ))),
+              : h('div', { className: 'sm-space-pills', role: 'group', 'aria-label': t('composerReadSpaces') }, spaces.map((space) => {
+                  const on = readSpaces.includes(space.id)
+                  return h('button', {
+                    key: space.id, type: 'button', className: 'sm-space-pill' + (on ? ' is-selected' : ''),
+                    'aria-pressed': on, disabled: controlsDisabled, title: space.description || space.id,
+                    onClick: () => toggleReadSpace(space.id, !on),
+                  }, on ? h(Glyph, { name: 'check', size: 10 }) : null, h('span', { className: 'sm-space-pill-text' }, space.id))
+                })),
             h('p', { className: 'sm-mempop-hint' }, t('composerReadSpacesHint')),
           ),
-          h('div', { className: 'sm-mempop-section' },
-            h('div', { className: 'sm-mempop-label' }, t('composerReadMode')),
-            h('div', { className: 'sm-seg', role: 'group', 'aria-label': t('composerReadMode') }, readModes.map((mode) => h('button', {
-              key: mode, type: 'button', className: 'sm-seg-btn' + (policy.readMode === mode ? ' is-active' : ''),
-              'aria-pressed': policy.readMode === mode, disabled: controlsDisabled, onClick: () => chooseReadMode(mode),
-            }, readModeLabel(t, mode)))),
-            h('p', { className: 'sm-mempop-hint' }, t('composerReadHint')),
-            (policy.readSpaces ?? []).length === 0 ? h('p', { className: 'sm-mempop-hint' }, t('composerEmptyFirst')) : null,
+          h('div', { className: 'sm-mem-field' },
+            h('h3', { className: 'sm-mem-field-title' }, t('composerReadMode')),
+            h(MemorySwitch, { label: t('composerReadEnabled'), description: t('composerReadEnabledHint'), checked: readOn, disabled: controlsDisabled || spaces.length === 0, onToggle: setReadEnabled }),
+            h(MemorySwitch, { label: t('composerReadAuto'), description: t('composerReadAutoHint'), checked: autoOn, disabled: controlsDisabled || !readOn, onToggle: setAutoRead }),
+            spaces.length > 0 && readSpaces.length === 0 ? h('p', { className: 'sm-mempop-hint' }, t('composerSpaceRequired')) : null,
           ),
-          h('div', { className: 'sm-mempop-section' },
-            h('div', { className: 'sm-mempop-label' }, t('composerWriteSpace')),
-            h('select', { className: 'sm-select sm-mempop-select', value: policy.writeSpace ?? '', disabled: controlsDisabled, 'aria-label': t('composerWriteSpace'), onChange: (event) => chooseWriteSpace(event.target.value) },
+          h('div', { className: 'sm-mem-field' },
+            h('h3', { className: 'sm-mem-field-title' }, t('composerWriteSpace')),
+            h('select', { className: 'sm-select sm-mem-select', value: policy.writeSpace ?? '', disabled: controlsDisabled, 'aria-label': t('composerWriteSpace'), onChange: (event) => chooseWriteSpace(event.target.value) },
               h('option', { value: '' }, t('composerWriteSpaceNone')),
               spaces.map((space) => h('option', { key: space.id, value: space.id }, space.id)),
             ),
-          ),
-          h('div', { className: 'sm-mempop-section' },
-            h('div', { className: 'sm-mempop-label' }, t('composerWriteMode')),
-            h('div', { className: 'sm-seg', role: 'group', 'aria-label': t('composerWriteMode') }, writeModes.map((mode) => h('button', {
-              key: mode, type: 'button', className: 'sm-seg-btn' + (policy.writeMode === mode ? ' is-active' : ''),
-              'aria-pressed': policy.writeMode === mode, disabled: controlsDisabled || (mode === 'candidates' && !policy.writeSpace),
-              onClick: () => chooseWriteMode(mode),
-            }, mode === 'candidates' ? t('composerCollectCandidates') : t('modeOff')))),
+            h(MemorySwitch, { label: t('composerWriteEnabled'), description: t('composerWriteEnabledHint'), checked: captureOn, disabled: controlsDisabled, onToggle: setAutoCapture }),
             policy.writeMode === 'auto' ? h('p', { className: 'sm-mempop-hint' }, t('composerWriteAutoNote')) : null,
             !policy.writeSpace ? h('p', { className: 'sm-mempop-hint' }, t('composerWriteSpaceRequired')) : null,
             h('p', { className: 'sm-mempop-hint' }, t('composerWriteHint')),
           ),
+          h('p', { className: 'sm-mempop-footnote sm-mem-settings-note' }, t('composerSettingSaved')),
         )
       }
 
-      const pillLabel = selectedIds.length > 0 ? t('composerPillSelected', { count: selectedIds.length }) : t('composerPill')
       const body = !data
-        ? loading ? h('p', { className: 'sm-mempop-note' }, h('span', { className: 'sm-spinner', 'aria-hidden': 'true' }), ' ', t('composerLoading')) : null
-        : tab === 'turn' ? renderTurn() : renderSession()
+        ? loading ? h('div', { className: 'sm-mempop-empty' }, h('p', { className: 'sm-mempop-note' }, h('span', { className: 'sm-spinner', 'aria-hidden': 'true' }), ' ', t('composerLoading'))) : null
+        : view === 'pick' ? renderPicker() : renderSettings()
       const popover = open ? createPortal(
-        h('div', { ref: popoverRef, className: 'sm-mempop', style: popStyle ?? undefined, role: 'dialog', 'aria-label': t('composerTitle') },
+        h('div', { ref: popoverRef, className: 'sm-mempop', style: popStyle ?? undefined, role: 'dialog', 'aria-label': view === 'pick' ? t('composerPickTitle') : t('composerSettings') },
           h('div', { className: 'sm-mempop-head' },
-            h('h2', { className: 'sm-mempop-title' }, h(MemoryIcon, { size: 14 }), t('composerTitle'), loading && data ? h('span', { className: 'sm-spinner', 'aria-hidden': 'true' }) : null),
+            h('div', { className: 'sm-mempop-headmain' },
+              view === 'settings' ? h('button', { type: 'button', className: 'sm-mempop-back', 'aria-label': t('composerBack'), title: t('composerBack'), onClick: () => { setNotice(null); setView('pick') } }, h(Glyph, { name: 'back', size: 14 })) : null,
+              h('h2', { className: 'sm-mempop-title' }, view === 'settings' ? t('composerSettings') : t('composerPickTitle')),
+              loading && data ? h('span', { className: 'sm-spinner', 'aria-hidden': 'true' }) : null,
+            ),
             h('button', { type: 'button', className: 'sm-icon-btn', 'aria-label': t('close'), title: t('close'), onClick: () => { setOpen(false); if (buttonRef.current) buttonRef.current.focus() } }, h(Glyph, { name: 'close', size: 12 })),
           ),
-          h('div', { className: 'sm-mempop-tabs', role: 'tablist', 'aria-label': t('composerTitle') },
-            [{ id: 'turn', label: t('composerTabTurn') }, { id: 'session', label: t('composerTabSession') }].map((item) => h('button', {
-              key: item.id, type: 'button', role: 'tab', 'aria-selected': tab === item.id, className: 'sm-mempop-tab' + (tab === item.id ? ' is-active' : ''), onClick: () => setTab(item.id),
-            }, item.label)),
-          ),
           h('div', { className: 'sm-mempop-body' }, body),
-          error ? h('div', { className: 'sm-mempop-notice is-error', role: 'alert' }, h('span', null, errorText(t, error)), h('button', { type: 'button', className: 'sm-link-button', onClick: () => notifyComposerChange(sessionId) }, t('retry'))) : null,
+          error ? h('div', { className: 'sm-mempop-notice is-error', role: 'alert' }, h('span', null, errorText(t, error)), h('button', { type: 'button', className: 'sm-mempop-link', onClick: () => notifyComposerChange(sessionId) }, t('retry'))) : null,
           notice ? h('div', { className: 'sm-mempop-notice is-' + notice.kind, role: notice.kind === 'error' ? 'alert' : 'status' }, h('span', null, notice.text)) : null,
+          data && view === 'pick' ? renderPickerFooter() : null,
         ),
         document.body,
       ) : null
@@ -2238,10 +2276,16 @@ window.__ModuleLoader__.load({
           ref: buttonRef,
           type: 'button',
           className: 'sm-mempill',
+          'aria-label': selectedIds.length > 0 ? t('composerPillSelected', { count: selectedIds.length }) : t('composerPill'),
           'aria-expanded': open,
           'aria-haspopup': 'dialog',
-          onClick: () => { setNotice(null); setOpen((value) => !value) },
-        }, h(MemoryIcon, { size: 14 }), h('span', null, pillLabel)),
+          onClick: toggleOpen,
+        },
+          h('span', { className: 'sm-mempill-icon', 'aria-hidden': 'true' }, h(MemoryIcon, { size: 15 })),
+          h('span', { className: 'sm-mempill-label', 'aria-hidden': 'true' }, t('composerPill')),
+          selectedIds.length > 0 ? h('span', { className: 'sm-mempill-count', 'aria-hidden': 'true' }, String(selectedIds.length)) : null,
+          h('span', { className: 'sm-mempill-chevron', 'aria-hidden': 'true' }, h(Glyph, { name: 'chevron', size: 12 })),
+        ),
         popover,
       )
     }
@@ -2413,56 +2457,77 @@ window.__ModuleLoader__.load({
 .sm-dialog-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:16px;padding-top:12px;border-top:.5px solid var(--dsw-alias-border-l2)}
 .sm-page :focus-visible,.sm-overlay :focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
 .sm-search input:focus-visible,.sm-input:focus-visible,.sm-select:focus-visible{outline:none}
-+.sm-mempill{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l3);border-radius:999px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:20px;white-space:nowrap;cursor:pointer;transition:background .12s,border-color .12s,color .12s}
-.sm-mempill:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
-.sm-mempill[aria-expanded=true]{border-color:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-label-primary)}
+.sm-mempill{display:inline-flex;align-items:center;gap:4px;flex:none;min-width:0;height:28px;padding:0 6px 0 8px;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;line-height:20px;font-weight:500;white-space:nowrap;cursor:pointer;appearance:none;transition:background .12s,color .12s}
+.sm-mempill:hover:not(:disabled),.sm-mempill[aria-expanded=true]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.sm-mempill:disabled{color:var(--dsw-alias-label-dimmed);cursor:default}
+.sm-mempill-icon{display:inline-flex;align-items:center;flex:none}
+.sm-mempill-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sm-mempill-count{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 18%,transparent);color:var(--dsw-alias-state-business-primary);font-size:10px;font-weight:600;line-height:16px;font-variant-numeric:tabular-nums}
+.sm-mempill-chevron{display:inline-flex;align-items:center;flex:none;color:var(--dsw-alias-label-caption);transition:transform .12s ease}
+.sm-mempill[aria-expanded=true] .sm-mempill-chevron{transform:rotate(180deg)}
+.sm-mempill:focus-visible{box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline:none}
 .sm-mempop{position:fixed;z-index:80;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-panel);font-size:13px;line-height:20px}
-.sm-mempop-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 8px 4px 12px;flex:none}
-.sm-mempop-title{display:flex;align-items:center;gap:6px;margin:0;font-size:14px;font-weight:600;line-height:22px}
-.sm-mempop-title .sm-spinner{width:11px;height:11px}
-.sm-mempop-tabs{display:flex;gap:2px;padding:0 10px;border-bottom:.5px solid var(--dsw-alias-border-l3);flex:none}
-.sm-mempop-tab{position:relative;display:inline-flex;align-items:center;height:32px;padding:0 8px;border:0;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12.5px;cursor:pointer}
-.sm-mempop-tab:hover{color:var(--dsw-alias-label-primary)}
-.sm-mempop-tab.is-active{color:var(--dsw-alias-label-primary);font-weight:500}
-.sm-mempop-tab.is-active::after{content:'';position:absolute;right:6px;bottom:-1px;left:6px;height:2px;border-radius:2px;background:var(--dsw-alias-state-business-primary)}
-.sm-mempop-body{flex:1;min-height:0;overflow:auto;padding:10px 12px 12px}
-.sm-mempop-section + .sm-mempop-section{margin-top:12px}
-.sm-mempop-label{color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:600;line-height:19px}
-.sm-mempop-hint{margin:5px 0 0;color:var(--dsw-alias-label-tertiary);font-size:11.5px;line-height:18px}
-.sm-mempop-note{margin:4px 0 0;color:var(--dsw-alias-label-tertiary);font-size:12.5px;line-height:20px}
-.sm-mempop-empty{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:10px 0 4px}
-.sm-mempop-search{box-sizing:border-box;max-width:none;min-width:0;flex-basis:100%;width:100%;margin-bottom:4px}
-.sm-mempop-list{display:flex;flex-direction:column;margin-top:5px}
-.sm-mem-choice{display:flex;align-items:flex-start;gap:8px;padding:7px 6px;border-radius:var(--dsw-radius-sm);cursor:pointer}
-.sm-mem-choice:hover{background:var(--dsw-alias-interactive-bg-hover)}
-.sm-mem-choice input{flex:none;margin:3px 0 0;accent-color:var(--dsw-alias-state-business-primary)}
-.sm-mem-choice-main{display:flex;flex-direction:column;min-width:0;gap:2px;flex:1}
-.sm-mem-choice-title{color:var(--dsw-alias-label-primary);font-size:12.5px;line-height:19px;overflow-wrap:anywhere}
-.sm-mem-choice-body{color:var(--dsw-alias-label-secondary);font-size:11.5px;line-height:18px;overflow-wrap:anywhere}
-.sm-mem-choice-meta{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:2px}
-.sm-mem-space-desc{color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:17px;overflow-wrap:anywhere}
-.sm-mem-manual-tag{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:var(--dsw-radius-xs);background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 12%,transparent);color:var(--dsw-alias-state-business-primary);font-size:11px;line-height:20px}
-.sm-mem-selected-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
-.sm-mem-chips{display:flex;flex-wrap:wrap;gap:5px}
-.sm-mem-chip{display:inline-flex;align-items:center;gap:2px;max-width:100%;height:24px;padding:0 3px 0 8px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:11.5px;line-height:18px}
+.sm-mempop-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 10px 8px 14px;flex:none}
+.sm-mempop-headmain{display:flex;align-items:center;gap:4px;min-width:0}
+.sm-mempop-title{margin:0;color:var(--dsw-alias-label-primary);font-size:14px;font-weight:600;line-height:22px;white-space:nowrap}
+.sm-mempop-head .sm-spinner{width:11px;height:11px}
+.sm-mempop-back{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;padding:0;border:0;border-radius:var(--dsw-radius-xs);background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer}
+.sm-mempop-back:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.sm-mempop-body{flex:1;min-height:0;overflow:auto;padding:0 12px 4px}
+.sm-mempop-search{box-sizing:border-box;max-width:none;min-width:0;flex-basis:100%;width:100%;height:34px;margin:2px 0 8px}
+.sm-mempop-list{display:flex;flex-direction:column;padding-bottom:4px}
+.sm-mem-pick{display:flex;align-items:center;gap:9px;width:100%;padding:8px 6px;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;appearance:none;transition:background .12s}
+.sm-mem-pick:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
+.sm-mem-pick.is-selected{background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 8%,transparent)}
+.sm-mem-pick.is-selected:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 12%,transparent)}
+.sm-mem-pick:disabled{opacity:.55;cursor:default}
+.sm-mem-pick-mark{display:inline-flex;align-items:center;justify-content:center;flex:none;width:18px;height:18px;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l4);border-radius:50%;color:var(--dsw-alias-label-primary-foreground)}
+.sm-mem-pick.is-selected .sm-mem-pick-mark{border-color:var(--dsw-alias-state-business-primary);background:var(--dsw-alias-state-business-primary)}
+.sm-mem-pick-copy{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}
+.sm-mem-pick-title{overflow:hidden;color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px;text-overflow:ellipsis;white-space:nowrap}
+.sm-mem-pick-body{overflow:hidden;color:var(--dsw-alias-label-secondary);font-size:11.5px;line-height:18px;text-overflow:ellipsis;white-space:nowrap}
+.sm-mem-pick-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px;color:var(--dsw-alias-label-tertiary);font-size:10.5px;line-height:16px}
+.sm-mempop-empty{display:flex;flex-direction:column;gap:4px;padding:18px 4px 24px}
+.sm-mempop-note{margin:0;color:var(--dsw-alias-label-secondary);font-size:12.5px;line-height:20px}
+.sm-mempop-hint{margin:2px 0 0;color:var(--dsw-alias-label-tertiary);font-size:11.5px;line-height:18px}
+.sm-mempop-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;min-height:34px;padding:7px 12px 8px;border-top:.5px solid var(--dsw-alias-border-l2)}
+.sm-mempop-foot-left{display:flex;align-items:center;gap:6px;min-width:0}
+.sm-mempop-footnote{color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:17px;white-space:nowrap}
+.sm-mempop-link{padding:0;border:0;border-radius:2px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:20px;white-space:nowrap;cursor:pointer}
+.sm-mempop-link:hover:not(:disabled){color:var(--dsw-alias-label-primary);text-decoration:underline}
+.sm-mempop-link:disabled{opacity:.45;cursor:default}
+.sm-mem-field{padding:10px 0 2px}
+.sm-mem-field + .sm-mem-field{border-top:.5px solid var(--dsw-alias-border-l2)}
+.sm-mem-field-title{margin:0 0 7px;color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:600;line-height:19px}
+.sm-space-pills{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:7px}
+.sm-space-pill{display:inline-flex;align-items:center;gap:4px;max-width:100%;height:26px;padding:0 9px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;white-space:nowrap;cursor:pointer;appearance:none}
+.sm-space-pill:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
+.sm-space-pill.is-selected{border-color:color-mix(in srgb,var(--dsw-alias-state-business-primary) 48%,var(--dsw-alias-border-l3));background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 12%,transparent);color:var(--dsw-alias-label-primary)}
+.sm-space-pill:disabled{opacity:.5;cursor:default}
+.sm-space-pill-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sm-mem-switchrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0}
+.sm-mem-switchcopy{display:flex;flex-direction:column;gap:1px;min-width:0}
+.sm-mem-switchlabel{color:var(--dsw-alias-label-primary);font-size:12.5px;line-height:19px}
+.sm-mem-switchdesc{color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:17px}
+.sm-mem-switch{position:relative;display:inline-flex;align-items:center;flex:none;box-sizing:border-box;width:32px;height:18px;padding:2px;border:0;border-radius:999px;background:var(--dsw-alias-border-l4);cursor:pointer;appearance:none;transition:background .15s ease}
+.sm-mem-switch.is-on{background:var(--dsw-alias-state-business-primary)}
+.sm-mem-switch:disabled{opacity:.45;cursor:default}
+.sm-mem-switchthumb{width:14px;height:14px;border-radius:50%;background:var(--dsw-alias-label-primary-foreground);transition:transform .15s ease}
+.sm-mem-switch.is-on .sm-mem-switchthumb{transform:translateX(14px)}
+.sm-mem-select{box-sizing:border-box;width:100%;max-width:none;height:30px;margin:5px 0 2px}
+.sm-mem-settings-note{padding:12px 0 4px;white-space:normal}
+.sm-mempop-notice{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex:none;margin:0 12px 10px;padding:8px 10px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);font-size:12px;line-height:19px}
+.sm-mempop-notice.is-error{border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 42%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,transparent);color:var(--dsw-alias-state-error-primary)}
+.sm-selrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 4px;padding:0 2px;color:var(--dsw-alias-label-tertiary);font-size:11.5px;line-height:18px}
+.sm-selrow-label{flex:none}
+.sm-selrow-clear{flex:none;color:var(--dsw-alias-label-tertiary);font-size:11.5px}
+.sm-selrow-error{color:var(--dsw-alias-state-error-primary);font-size:11px;line-height:17px}
+.sm-mem-chip{display:inline-flex;align-items:center;gap:1px;max-width:100%;height:22px;padding:0 2px 0 8px;border:.5px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:11.5px;line-height:18px}
 .sm-mem-chip-text{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sm-chip-x{display:inline-flex;align-items:center;justify-content:center;flex:none;width:20px;height:20px;padding:0;border:0;border-radius:999px;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer}
+.sm-chip-x{display:inline-flex;align-items:center;justify-content:center;flex:none;width:18px;height:18px;padding:0;border:0;border-radius:999px;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer}
 .sm-chip-x:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .sm-chip-x:disabled{opacity:.45;cursor:default}
-.sm-seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.sm-seg-btn{display:inline-flex;align-items:center;justify-content:center;min-height:28px;padding:0 9px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}
-.sm-seg-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
-.sm-seg-btn.is-active{border-color:transparent;background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground);font-weight:500}
-.sm-seg-btn:disabled,.sm-link-button:disabled{opacity:.45;cursor:default}
-.sm-mempop-select{width:100%;max-width:none;margin-top:6px}
-.sm-mempop-notice{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex:none;margin:0 12px 12px;padding:8px 10px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);font-size:12px;line-height:19px}
-.sm-mempop-notice.is-error{border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 42%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,transparent);color:var(--dsw-alias-state-error-primary)}
-.sm-selrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 6px;padding:6px 8px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);font-size:12px;line-height:18px}
-.sm-selrow-label{color:var(--dsw-alias-label-tertiary);font-size:11.5px}
-.sm-selrow-clear{flex:none;font-size:11.5px}
-.sm-selrow-error{color:var(--dsw-alias-state-error-primary);font-size:11px;line-height:17px}
-.sm-mempill:focus-visible,.sm-mempop-tab:focus-visible,.sm-chip-x:focus-visible,.sm-seg-btn:focus-visible,.sm-selrow .sm-link-button:focus-visible,.sm-mempop .sm-link-button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
-
+.sm-mempop-back:focus-visible,.sm-mempop-link:focus-visible,.sm-mem-pick:focus-visible,.sm-space-pill:focus-visible,.sm-mem-switch:focus-visible,.sm-chip-x:focus-visible,.sm-selrow .sm-link-button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
 @keyframes sm-spin{to{transform:rotate(360deg)}}
 @keyframes sm-fade{from{opacity:0}to{opacity:1}}
 @media (max-width:760px){
