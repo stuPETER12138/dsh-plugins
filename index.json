@@ -57,11 +57,11 @@
       "versions": [
         {
           "version": "2.1.0",
-          "publishTimestamp": 1798177713,
+          "publishTimestamp": 1798259161,
           "source": {
             "type": "git",
             "url": "https://github.com/stuPETER12138/dsh-plugins",
-            "commit": "204764f70cd362cc042939f1e32853b2baa15fd3",
+            "commit": "1f2e1f36af072e20595f903ad7091a1844f82a4d",
             "path": "dsh-completion-notify"
           }
         }
@@ -99,11 +99,11 @@
       "versions": [
         {
           "version": "3.1.0",
-          "publishTimestamp": 1798177713,
+          "publishTimestamp": 1798259161,
           "source": {
             "type": "git",
             "url": "https://github.com/stuPETER12138/dsh-plugins",
-            "commit": "204764f70cd362cc042939f1e32853b2baa15fd3",
+            "commit": "1f2e1f36af072e20595f903ad7091a1844f82a4d",
             "path": "dsh-sticky-wall"
           }
         }
@@ -141,11 +141,11 @@
       "versions": [
         {
           "version": "0.3.0",
-          "publishTimestamp": 1798177713,
+          "publishTimestamp": 1798259161,
           "source": {
             "type": "git",
             "url": "https://github.com/stuPETER12138/dsh-plugins",
-            "commit": "204764f70cd362cc042939f1e32853b2baa15fd3",
+            "commit": "1f2e1f36af072e20595f903ad7091a1844f82a4d",
             "path": "dsh-selective-memory"
           }
         }
