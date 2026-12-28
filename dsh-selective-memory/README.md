@@ -131,10 +131,27 @@ dsh plugin --profile desktop add D:/GitHub/dsh-plugins/dsh-selective-memory
 
 配置可在 profile 的 `cordis.patch.yml` 覆盖（id 为 `dsh-selective-memory`）。`recallDeadlineMs` 小于等于 0 时关闭召回时限；触发时限会保留已收集的 pinned 条目、停止添加低优先级候选，并写入不包含查询正文的 `recall-timeout` 审计事件。working 已不自动注入，因此 `workingBudgetTokens` 已从配置移除。
 
+## 宿主端架构
+
+`index.js` 负责组装依赖和管理数据库连接。命令、工具和会话钩子可以在没有 Web 服务的配置中运行。Cordis 提供 `webServer` 后，插件再挂载管理面板，沿用同一份服务实例和记忆库。
+
+| 要修改的行为 | 代码位置 |
+|---|---|
+| 宿主事件与模型流、工具和命令注册、HTTP 路由 | `src/host/session.js`、`src/host/actions.js`、`src/host/panel.js` |
+| 会话生命周期、后台任务、自动抽取和事务边界 | `src/service.js` 中的 `SelectiveMemoryService` |
+| 命令解析、模型工具权限、面板数据与动作 | `src/commands.js`、`src/tools.js`、`src/management.js` |
+| 抽取结果校验、写入与冲突处理、审核 | `src/extraction.js`、`src/writes.js` |
+| 检索打分与注入预算、定期巩固、数据导入导出 | `src/recall.js`、`src/consolidation.js`、`src/transfer.js` |
+| SQLite 连接与事务、记忆查询、会话策略、工作记忆 | `src/db.js`、`src/memories.js`、`src/policy.js`、`src/working.js` |
+
+- **自动写入**在模型返回后重新检查写入模式和目标空间。等待期间关闭写入或切换空间，本轮结果会被丢弃。模型调用放在事务外，同一轮的长期记忆、来源、类型详情和创建事件一起提交或回滚。
+- **自动召回**在宿主确认进入步骤后执行。使用次数和注入日志一起提交，成功后才更新会话去重记录。查询置顶记忆时直接在 SQLite 筛选，流程匹配用一次关联查询读取正文和步骤。
+- **设置页**和运行时共用 `src/config.js` 中的 `DEFAULTS`。本次拆分沿用原有数据库结构、包入口和命令格式。
+
 ## 测试与验证
 
 ```sh
-npm test                  # 以下十二项全部执行
+npm test                  # 以下十三项全部执行，失败时返回非零退出码
 node test/p1.test.mjs     # 26 tests
 node test/p2.test.mjs     # 20 tests
 node test/p3.test.mjs     # 5 tests
@@ -145,11 +162,13 @@ node test/v5.test.mjs     # 3 tests（P1.3：用户证据 / 冲突收尾）
 node test/v6.test.mjs     # 5 tests（P1.4：巩固计数 / 反例 / 证据失效 / semantic 证据）
 node test/v7.test.mjs     # 3 tests（P1.4：dirty space 调度 / v5 迁移 / 运行历史）
 node test/v8.test.mjs     # 4 tests（按钮选择：schema v7 / 手动召回与预算 / 权限与持久化）
-node test/wiring.test.mjs # 11 tests（HTTP 会话/动作与手动注入 + 可选 webServer 注入 + 原面板/工作目录/目标/无 webServer）
+node test/wiring.test.mjs # 13 tests（HTTP 会话/动作与手动注入 + 可选 webServer 注入 + 原面板/工作目录/目标/无 webServer + 跳过步骤 + 后挂载面板）
 node test/client.test.mjs # 3 tests（清单、Slot 注册、字典键一致、样式只用主题令牌）
+node test/architecture.test.mjs # 6 tests（配置、事务、查询次数、异步写入策略）
 ```
 
-- 全部用系统 Node 26 的 `node:sqlite`（SQLite 3.54.1）跑通；共 **104 个测试**全部通过。
+- 全部用系统 Node 26 的 `node:sqlite`（SQLite 3.54.1）跑通；共 **112 个测试**全部通过。
+- 架构回归测试 `architecture.test.mjs` 覆盖配置单一来源、嵌套事务回滚、查询次数、注入日志原子性与异步写入策略重查。
 - 本地质量探针：`npm run eval` 运行 14 个确定性场景并输出命中、误注入、守卫、token 与检索 P95；基线见 [docs/eval/memory-probes-baseline.md](../docs/eval/memory-probes-baseline.md)。它不是端到端回答质量评测。
 - **真实 DSH headless 注入/恢复已验证**（临时 profile + 本地假模型 provider）：DSH 会话日志记录来源为 `dsh-selective-memory` 的 `user/message`，`--session-id` 恢复后旧注入与新问题同时出现在模型请求中；详见 [real-dsh-host-verification.md](../docs/eval/real-dsh-host-verification.md)。真实模型写入质量与压缩路径仍未验证。
 - 用 DSH 0.4.0-alpha.1 的 CLI 将本目录装入**隔离的临时 DSH_HOME**：`engines.dsh` 通过，`--dump-config` 出现 `# == @local/dsh-selective-memory` 与包根行；Web 服务启动后 `__DSH_BOOT__` 列出本插件，客户端 bundle 返回 200（2026-12-25 实测 131,254 字节含内部前缀）。

@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test, run } from './runner.mjs'
-import { apply } from '../index.js'
+import { apply, inject } from '../index.js'
 import { userEvent, assistantEvent } from './helpers.mjs'
 import { openDatabase } from '../src/db.js'
 
@@ -52,6 +52,7 @@ function makeCtx(opts = {}) {
       callback({ ...ctx, get(name) { if (name === 'webServer') return webServer; return ctx.get(name) } })
     }
   }
+  if (opts.inject) ctx.inject = opts.inject
   apply(ctx, { dbPath: opts.dbPath ?? ':memory:', idleConsolidateMinutes: 0, extractIdleMinutes: 0 })
   return { ctx, handlers, tools, commands, routes, llmCalls, disposers, workingDirectory }
 }
@@ -457,6 +458,45 @@ test('W-10 没有真实用户消息的 pre-step 不消耗手动选择；下一�
   const decision = await onPreStep(payload2, async () => ({ kind: 'enter', messages: payload2.messages }))
   assert.ok(decision.messages.some((message) => message.source?.kind === 'dsh-selective-memory' && message.source.form === 'manual'))
   assert.deepEqual((await sessionStateOf(m, session.id)).selection.memoryIds, [], '真实用户消息的预步骤才消费选择')
+})
+
+test('W-12 跳过步骤不记注入日志，下一次进入仍能召回', async () => {
+  const m = makeCtx()
+  const session = { id: 'wire-skip' }
+  await invokeCommand(m.commands, 'remember', session, 'profile :: pnpm')
+  await invokeCommand(m.commands, 'memory', session, 'attach profile')
+  await invokeCommand(m.commands, 'memory', session, 'auto')
+  const messages = [{ role: 'user', content: [{ type: 'text', text: 'pnpm' }], source: { kind: 'user' } }]
+  const payload = { agent: { session }, messages }
+  const step = m.handlers.get('agent/pre-step')
+  const skipped = { kind: 'skip' }
+  assert.equal(await step(payload, async () => skipped), skipped)
+  assert.equal((await stateOf(m, session)).injections.length, 0)
+  const result = await step(payload, async () => ({ kind: 'enter', messages }))
+  assert.equal(result.messages.length, 2)
+  assert.equal((await stateOf(m, session)).injections.length, 1)
+  for (const dispose of m.disposers.reverse()) dispose()
+})
+
+test('W-13 无 Web 服务时命令和工具可用，服务上线后面板复用同一记忆库', async () => {
+  let mount
+  const m = makeCtx({ inject(names, fn) {
+    assert.deepEqual(names, ['webServer'])
+    mount = fn
+  } })
+  assert.ok(!inject.includes('webServer'))
+  assert.equal(m.routes.length, 0)
+  const session = { id: 'without-web' }
+  const result = await invokeCommand(m.commands, 'remember', session, 'profile :: pnpm')
+  assert.equal(result.kind, 'success')
+  await invokeCommand(m.commands, 'memory', session, 'attach profile')
+  const search = m.tools.find((t) => t.name === 'memory_search')
+  const response = await search.execute({ query: 'pnpm' }, { agent: { session } })
+  assert.equal(JSON.parse(response).hits.length, 1)
+  mount(m.ctx)
+  assert.equal(m.routes.length, 4)
+  assert.equal((await stateOf(m, session)).summary.totalMemories, 1)
+  for (const dispose of m.disposers.reverse()) dispose()
 })
 
 if (process.argv[1] && process.argv[1].endsWith('wiring.test.mjs')) { await run('WIRING'); }
